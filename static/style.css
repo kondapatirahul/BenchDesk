@@ -42,8 +42,15 @@ textarea {display:block;width:100%;font:inherit;min-height:7rem;margin:.5rem 0 1
 main {padding-bottom:2rem}
 article form + form {margin-top:.75rem}
 
+.tag-row {gap:.5rem}
+.copy-control {display:inline-flex;align-items:center;gap:.4rem}
+button.copy-tag {font-size:.85rem;padding:.2rem .5rem}
+.copy-feedback {font-size:.8rem;padding:.2rem .55rem;border-radius:12px}
+.copy-feedback.notice {padding:.2rem .55rem}
+.copy-feedback.error {color:#a53219;background:#ffece5;font-weight:600}
+
 @media print {
-  header,nav,form,button,.notice {display:none}
+  header,nav,form,button,.notice,.copy-feedback {display:none}
   body {color:black;background:white;padding:0}
   article {break-inside:avoid}
 }
