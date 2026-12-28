@@ -1784,6 +1784,99 @@ class Desk(unittest.TestCase):
             "Report submitted", self.post("/issues/1", description="Other fault").text
         )
 
+    def test_issue_description_search(self):
+        import re
+
+        def issue_ids(html):
+            return re.findall(r"<small>#(\d+) · ", html)
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(403, self.client.get("/issues?q=lens").status_code)
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("sam", "test-pass-123", False)  # id=2
+
+        self.post("/assets", tag="CAM-01", title="Camera", category="Media")
+        self.post("/assets", tag="MIC-01", title="Microphone", category="Audio")
+        self.post("/assets", tag="LGT-01", title="Lamp", category="Media")
+
+        # Issue 1 (alex, open, unclaimed): "Broken camera lens cap"
+        self.post("/issues/1", description="Broken camera lens cap")
+        # Issue 2 (sam, open, claimed by alex -> closed): "Loose lens mount"
+        self.post("/login", name="sam", password="test-pass-123")
+        self.post("/issues/2", description="Loose lens mount")
+        self.post("/login", name="alex", password="test-pass-123")
+        self.post("/issues/2/assignment", action="claim")
+        self.post("/issues/2/close", resolution="Tightened mount")
+        # Issue 3 (alex, open, claimed by alex): "Power cable frayed"
+        self.post("/issues/3", description="Power cable frayed")
+        self.post("/issues/3/assignment", action="claim")
+
+        # Exact, trimmed, and case-insensitive match.
+        exact_html = self.client.get(
+            "/issues?q=%20POWER%20CABLE%20FRAYED%20"
+        ).text
+        self.assertEqual(issue_ids(exact_html), ["3"])
+        self.assertIn("LGT-01 · Lamp", exact_html)
+
+        # Partial case-insensitive match preserves id DESC ordering.
+        partial_html = self.client.get("/issues?q=LENS").text
+        self.assertEqual(issue_ids(partial_html), ["2", "1"])
+        # Scope links preserve q.
+        self.assertIn('href="/issues?scope=open&amp;q=LENS"', partial_html)
+        self.assertIn('href="/issues?scope=closed&amp;q=LENS"', partial_html)
+        self.assertIn('href="/issues?scope=mine&amp;q=LENS"', partial_html)
+        self.assertIn('href="/issues?scope=unclaimed&amp;q=LENS"', partial_html)
+
+        # Combined with scope filters (and hidden scope input preserved in search form).
+        open_lens = self.client.get("/issues?scope=open&q=lens").text
+        self.assertEqual(issue_ids(open_lens), ["1"])
+        self.assertIn('<input type="hidden" name="scope" value="open">', open_lens)
+        closed_lens = self.client.get("/issues?scope=closed&q=lens").text
+        self.assertEqual(issue_ids(closed_lens), ["2"])
+        unclaimed_lens = self.client.get("/issues?scope=unclaimed&q=lens").text
+        self.assertEqual(issue_ids(unclaimed_lens), ["1"])
+        self.assertEqual(
+            issue_ids(self.client.get("/issues?scope=mine&q=lens").text), ["2"]
+        )
+
+        # No results shows useful empty state.
+        empty_html = self.client.get("/issues?q=unmatched").text
+        self.assertEqual(issue_ids(empty_html), [])
+        self.assertIn('No reports matching "unmatched".', empty_html)
+
+        # SQL wildcard and injection-like input are treated literally.
+        for bad in ("%25", "' OR '1'='1"):
+            bad_html = self.client.get(f"/issues?q={bad}").text
+            self.assertEqual(issue_ids(bad_html), [])
+            self.assertIn("No reports matching", bad_html)
+
+        # Empty / whitespace-only search restores complete list.
+        self.assertEqual(
+            issue_ids(self.client.get("/issues?q=%20%20").text), ["3", "2", "1"]
+        )
+
+        # Clear Search link restores complete issue list.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear issue search">Clear Search</a>',
+            open_lens,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/issues")
+        self.assertEqual(issue_ids(self.client.get(match.group(1)).text), ["3", "2", "1"])
+
+        # Member privacy: sam sees only their own matching issues; staff-only scopes still 400.
+        self.post("/login", name="sam", password="test-pass-123")
+        sam_html = self.client.get("/issues?q=lens").text
+        self.assertEqual(issue_ids(sam_html), ["2"])
+        self.assertNotIn("Broken camera lens cap", sam_html)
+        self.assertNotIn("alex", sam_html)
+        self.assertEqual(400, self.client.get("/issues?scope=mine&q=lens").status_code)
+
     def test_issue_validation(self):
         self.issue()
         self.assertIn(

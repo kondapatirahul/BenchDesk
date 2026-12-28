@@ -1,8 +1,12 @@
 {% extends "desk.html" %}
 {% block title %}Equipment reports{% endblock %}
 {% block content %}
-<nav class="panel row"><a href="/issues">All</a><a href="?scope=open">Open</a><a href="?scope=closed">Closed</a>
-{% if g.user.staff %}<a href="?scope=mine">Assigned to me</a><a href="?scope=unclaimed">Unclaimed</a>{% endif %}</nav>
+<nav class="panel row"><a href="{{ url_for('issues', q=q or None) }}">All</a><a href="{{ url_for('issues', scope='open', q=q or None) }}">Open</a><a href="{{ url_for('issues', scope='closed', q=q or None) }}">Closed</a>
+{% if g.user.staff %}<a href="{{ url_for('issues', scope='mine', q=q or None) }}">Assigned to me</a><a href="{{ url_for('issues', scope='unclaimed', q=q or None) }}">Unclaimed</a>{% endif %}</nav>
+<form class="panel row" method="get">
+{% if scope != 'all' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+<label>Description<input name="q" value="{{ q }}" placeholder="Search descriptions"></label>
+<button>Search</button><a href="{{ url_for('issues') }}" class="clear-filters" aria-label="Clear issue search">Clear Search</a></form>
 {% for row in rows %}
 <article class="panel">
 <small>#{{ row.id }} · {{ row.created }} UTC</small>
@@ -33,5 +37,5 @@
 <a href="{{ url_for('repairs',tag=row.tag) }}">Check repair history</a>{% endif %}
 <!-- controls -->
 </article>
-{% else %}<p>No reports found.</p>{% endfor %}
+{% else %}<p>{% if q %}No reports matching "{{ q }}".{% else %}No reports found.{% endif %}</p>{% endfor %}
 {% endblock %}
