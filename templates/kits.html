@@ -3,6 +3,7 @@
 {% block content %}
 <p>Borrow matching equipment together. Each piece counts toward your three-item limit.</p>
 <a href="/kits/receipts">Kit receipts</a>
+{% if g.user.staff %}<a href="/kits/archive">Archived kits</a>{% endif %}
 <!-- links -->
 {% if g.user.staff %}
 <details class="panel"><summary>Create a kit</summary>
@@ -32,6 +33,12 @@
 <label>Name<input required name="name" value="{{ kit.name }}" maxlength="60"></label>
 <label>Tags<input required name="tags" value="{{ items|map(attribute='tag')|join(', ') }}"></label>
 <button>Save changes</button></form></details>{% endif %}
+{% if g.user.staff %}
+<details><summary>Retire kit</summary>
+<p>Remove the kit from checkout. Current loans and individual pieces stay available for management.</p>
+<form method="post" action="/kits/{{ kit.id }}/status">{{ csrf() }}
+<input type="hidden" name="revision" value="{{ kit.revision }}">
+<button name="action" value="archive">Archive kit</button></form></details>{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No kits found.</p>{% endfor %}</div>
