@@ -360,19 +360,21 @@ def due_status(due, today):
     return "On schedule"
 
 
-def completed(before):
-    return (
-        db()
-        .execute(
-            """
+def completed(before, tag=""):
+    query = tag.strip().casefold()
+    sql = """
         SELECT l.id,a.title,a.tag,u.name,l.issued,l.due,l.returned
         FROM loans l JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
         WHERE l.returned IS NOT NULL AND (l.borrower=? OR ?=1)
           AND (l.returned,l.id) < (?,?)
-        ORDER BY l.returned DESC,l.id DESC LIMIT 21
-    """,
-            (g.user["id"], g.user["staff"], *before),
-        )
+    """
+    args = [g.user["id"], g.user["staff"], *before]
+    if query:
+        sql += " AND instr(unicode_casefold(a.tag),?)"
+        args.append(query)
+    return (
+        db()
+        .execute(sql + " ORDER BY l.returned DESC,l.id DESC LIMIT 21", args)
         .fetchall()
     )
 
@@ -387,8 +389,11 @@ def history():
             abort(400)
     except ValueError:
         abort(400)
-    rows = completed((day.isoformat(), key))
-    return render_template("history.html", rows=rows[:20], more=len(rows) > 20)
+    tag = request.args.get("tag", "").strip()
+    rows = completed((day.isoformat(), key), tag)
+    return render_template(
+        "history.html", rows=rows[:20], more=len(rows) > 20, tag=tag
+    )
 
 
 import csv
