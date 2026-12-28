@@ -886,3 +886,8 @@ def verify_backup(source):
     except (sqlite3.Error, OSError, ValueError) as error:
         raise click.ClickException(str(error)) from error
     click.echo(f"Backup verified. Schema version {version}.")
+
+
+from kits import install as install_kits
+
+install_kits(app, db, require, spreadsheet_cell)

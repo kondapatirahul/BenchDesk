@@ -32,3 +32,22 @@ def install(app, db, require, spreadsheet_cell):
             ORDER BY k.name,a.tag
         """)
         return render_template("kits.html", rows=rows)
+
+    @app.post("/kits")
+    def create_kit():
+        require(staff=True)
+        name = request.form["name"].strip()
+        try:
+            with db() as conn:
+                assets = parts(conn, name, request.form["tags"])
+                kit = conn.execute(
+                    "INSERT INTO kits(name) VALUES(?)", (name,)
+                ).lastrowid
+                conn.executemany(
+                    "INSERT INTO kit_items VALUES(?,?)", [(kit, a) for a in assets]
+                )
+        except ValueError as error:
+            return notice(str(error))
+        except sqlite3.IntegrityError:
+            return notice("That kit name is in use.")
+        return notice("Kit created.")
