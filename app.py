@@ -611,6 +611,7 @@ def issues():
     require()
     scope = request.args.get("scope", "all")
     restrictions = {
+        "closed": "i.closed IS NOT NULL",
         "all": "1",
         "mine": "i.owner=:member",
         "open": "i.closed IS NULL",

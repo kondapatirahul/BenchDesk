@@ -1,7 +1,7 @@
 {% extends "desk.html" %}
 {% block title %}Equipment reports{% endblock %}
 {% block content %}
-<nav class="panel row"><a href="/issues">All</a><a href="?scope=open">Open</a>
+<nav class="panel row"><a href="/issues">All</a><a href="?scope=open">Open</a><a href="?scope=closed">Closed</a>
 {% if g.user.staff %}<a href="?scope=mine">Assigned to me</a><a href="?scope=unclaimed">Unclaimed</a>{% endif %}</nav>
 {% for row in rows %}
 <article class="panel">
@@ -17,6 +17,7 @@
 <form method="post" action="/issues/{{ row.id }}/assignment">{{ csrf() }}
 <button name="action" value="{{ 'release' if row.owner else 'claim' }}">{{ 'Release' if row.owner else 'Claim report' }}</button></form>
 {% endif %}{% endif %}{% endif %}
+{% if row.closed %}<p class="notice">Closed {{ row.closed }} UTC · {{ row.resolution }}</p>{% endif %}
 <!-- controls -->
 </article>
 {% else %}<p>No reports found.</p>{% endfor %}
