@@ -135,3 +135,18 @@ def login():
 def logout():
     session.clear()
     return redirect("/", code=303)
+
+
+def asset_fields(form):
+    tag = form["tag"].strip().upper()
+    title = form["title"].strip()
+    category = form["category"].strip()
+    if (
+        not re.fullmatch("[A-Z0-9-]{1,24}", tag)
+        or not 1 <= len(title) <= 80
+        or not 1 <= len(category) <= 40
+    ):
+        raise ValueError(
+            "Check the asset name, category and tag. Tags allow letters, digits and hyphens."
+        )
+    return tag, title, category
