@@ -287,6 +287,15 @@ class Desk(unittest.TestCase):
         self.assertIn("0 available · 1 on loan · 1 under repair", page)
         self.assertIn("Loans 2 · Borrowers 1", page)
 
+    def test_usage_report_supported_date_ranges(self):
+        self.user(staff=True)
+
+        for days in (7, 30, 90):
+            with self.subTest(days=days):
+                response = self.client.get(f"/usage?days={days}")
+                self.assertEqual(200, response.status_code)
+                self.assertIn(f"last {days} days", response.text)
+
     def test_report_access(self):
         self.user(staff=True)
         self.assertEqual(400, self.client.get("/usage?days=8").status_code)
