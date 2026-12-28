@@ -219,3 +219,12 @@ def active():
         )
         .fetchall()
     )
+
+
+def receive(loan):
+    with db():
+        result = db().execute(
+            "UPDATE loans SET returned=? WHERE id=? AND returned IS NULL",
+            (date.today().isoformat(), loan),
+        )
+        return result.rowcount == 1
