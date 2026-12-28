@@ -12,4 +12,13 @@
 <nav class="row panel">{% for n in (7,30,90) %}<a href="?days={{ n }}">{{ n }} days</a>{% endfor %}</nav>
 <ol>{% for row in popular %}<li>{{ row.title }} ({{ row.tag }}) · Loans {{ row.uses }} · Borrowers {{ row.members }}</li>
 {% else %}<li>No checkouts during this period.</li>{% endfor %}</ol>
+<h2>Equipment reports · all time</h2>
+<div class="grid">
+<article><strong>{{ cases.waiting }} unclaimed · {{ cases.reviewing }} in review</strong>
+<p>{{ cases.stale }} open for 48 hours or more</p><a href="/issues?scope=open">Review open cases</a></article>
+<article><strong>{{ cases.finished }} closed</strong><p><a href="/issues?scope=closed">Read resolutions</a></p></article>
+</div>
+<h2>Repeat reports · last 30 days</h2>
+{% for row in recurring %}<p>{{ row.tag }} · {{ row.title }} · {{ row.reports }} reports from {{ row.reporters }} members</p>
+{% else %}<p>No repeated reports in this period.</p>{% endfor %}
 </main></body></html>
