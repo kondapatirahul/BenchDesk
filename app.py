@@ -410,3 +410,23 @@ def renew(loan):
     return back(
         "Renewed for seven days." if result.rowcount else "Renewal unavailable."
     )
+
+
+@app.post("/location/<int:asset>")
+def location(asset):
+    require(staff=True)
+    room = request.form["room"].strip()
+    shelf = request.form.get("shelf", "").strip()
+    if not room or len(room) > 50 or len(shelf) > 30:
+        return back("Check room and shelf lengths.")
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO locations(asset,room,shelf) SELECT id,?,? FROM assets WHERE id=?
+            ON CONFLICT(asset) DO UPDATE SET room=excluded.room,shelf=excluded.shelf
+        """,
+            (room, shelf, asset),
+        )
+        if not result.rowcount:
+            abort(404)
+    return back("Location updated.")
