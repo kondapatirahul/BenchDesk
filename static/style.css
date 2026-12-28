@@ -31,3 +31,5 @@ input[type=checkbox] {display:inline;width:auto;margin:0;accent-color:#145349}
 .row label {min-width:0}
 
 article details {margin-top:1rem}
+
+.late {color:#a53219;background:#ffece5;padding:6px 12px;border-radius:24px;font-weight:700}
