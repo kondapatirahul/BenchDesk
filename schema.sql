@@ -59,3 +59,9 @@ CREATE TRIGGER IF NOT EXISTS enforce_capacity BEFORE INSERT ON loans
 WHEN NEW.returned IS NULL AND
  (SELECT COUNT(*) FROM loans WHERE borrower=NEW.borrower AND returned IS NULL)>=3
 BEGIN SELECT RAISE(ABORT,'capacity'); END;
+
+CREATE TRIGGER IF NOT EXISTS overdue_block BEFORE INSERT ON loans
+WHEN NEW.returned IS NULL AND EXISTS (
+ SELECT 1 FROM loans WHERE borrower=NEW.borrower AND returned IS NULL AND due<NEW.issued
+)
+BEGIN SELECT RAISE(ABORT,'overdue'); END;
