@@ -1094,10 +1094,10 @@ class Desk(unittest.TestCase):
         self.assertEqual(history_tags(empty_html), [])
         self.assertIn('No returned loans matching tag "NOPE".', empty_html)
 
-        # Clear Search link restores complete return history.
+        # Clear Filters link restores complete return history.
         match = re.search(
             r'<a href="([^"]+)" class="clear-filters" '
-            r'aria-label="Clear return history search">Clear Search</a>',
+            r'aria-label="Clear return history filters">Clear Filters</a>',
             exact_html,
         )
         self.assertIsNotNone(match)
@@ -1130,6 +1130,128 @@ class Desk(unittest.TestCase):
         # Member privacy: sam sees only their own matching returned loans.
         self.post("/login", name="sam", password="test-pass-123")
         sam_html = self.client.get("/history?tag=cam-").text
+        self.assertEqual(history_tags(sam_html), ["CAM-02"])
+        self.assertNotIn("alex", sam_html)
+
+    def test_history_date_filter(self):
+        import re
+
+        def history_tags(html):
+            return re.findall(
+                r'<article class="panel"><strong>[^<]+ · ([^<]+)</strong>', html
+            )
+
+        # Anonymous access remains forbidden with date params.
+        self.assertEqual(
+            self.client.get("/history?from_date=2026-01-01").status_code, 403
+        )
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("sam", "test-pass-123", False)  # id=2
+
+        self.post("/assets", tag="CAM-01", title="Camera One", category="Media")
+        self.post("/assets", tag="CAM-02", title="Camera Two", category="Media")
+        self.post("/assets", tag="MIC-01", title="Microphone", category="Audio")
+        self.post("/assets", tag="CAM-03", title="Camera Three", category="Media")
+
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                [
+                    (1, 1, "2026-01-01", "2026-01-08", "2026-01-05"),  # CAM-01 alex
+                    (2, 2, "2026-01-02", "2026-01-09", "2026-01-10"),  # CAM-02 sam
+                    (3, 1, "2026-01-03", "2026-01-10", "2026-01-12"),  # MIC-01 alex
+                    (4, 1, "2026-01-04", "2026-01-11", "2026-01-20"),  # CAM-03 alex
+                ],
+            )
+
+        # From Date only (inclusive).
+        from_html = self.client.get("/history?from_date=2026-01-10").text
+        self.assertEqual(
+            history_tags(from_html), ["CAM-03", "MIC-01", "CAM-02"]
+        )
+        self.assertIn('name="from_date" value="2026-01-10"', from_html)
+
+        # To Date only (inclusive).
+        to_html = self.client.get("/history?to_date=2026-01-10").text
+        self.assertEqual(history_tags(to_html), ["CAM-02", "CAM-01"])
+        self.assertIn('name="to_date" value="2026-01-10"', to_html)
+
+        # Both dates together (inclusive range).
+        range_html = self.client.get(
+            "/history?from_date=2026-01-10&to_date=2026-01-12"
+        ).text
+        self.assertEqual(history_tags(range_html), ["MIC-01", "CAM-02"])
+
+        # Tag + date range combined.
+        combo_html = self.client.get(
+            "/history?tag=cam-&from_date=2026-01-06&to_date=2026-01-19"
+        ).text
+        self.assertEqual(history_tags(combo_html), ["CAM-02"])
+
+        # Empty dates return full history without error notice.
+        empty_dates_html = self.client.get("/history?from_date=&to_date=%20").text
+        self.assertEqual(
+            history_tags(empty_dates_html), ["CAM-03", "MIC-01", "CAM-02", "CAM-01"]
+        )
+        self.assertNotIn("Invalid date ignored", empty_dates_html)
+
+        # Invalid dates show a safe notice without breaking the page; valid partner still applies.
+        bad_html = self.client.get(
+            "/history?from_date=2026-02-30&to_date=2026-01-10"
+        ).text
+        self.assertIn("Invalid date ignored", bad_html)
+        self.assertEqual(history_tags(bad_html), ["CAM-02", "CAM-01"])
+        self.assertIn('name="from_date" value=""', bad_html)
+        self.assertIn('name="to_date" value="2026-01-10"', bad_html)
+
+        # Reversed range returns empty state cleanly.
+        rev_html = self.client.get(
+            "/history?from_date=2026-01-20&to_date=2026-01-05"
+        ).text
+        self.assertEqual(history_tags(rev_html), [])
+        self.assertIn("No returned loans in the selected date range.", rev_html)
+
+        # Clear Filters removes tag and both date filters.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear return history filters">Clear Filters</a>',
+            combo_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/history")
+        self.assertEqual(
+            history_tags(self.client.get(match.group(1)).text),
+            ["CAM-03", "MIC-01", "CAM-02", "CAM-01"],
+        )
+
+        # Pagination preserves tag, from_date, and to_date across Older returns.
+        with app.app_context(), db():
+            for _ in range(20):
+                db().execute(
+                    "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(1,1,'2026-01-01','2026-01-08','2026-01-15')"
+                )
+        page1 = self.client.get(
+            "/history?tag=cam-&from_date=2026-01-05&to_date=2026-01-20"
+        ).text
+        self.assertEqual(len(history_tags(page1)), 20)
+        next_match = re.search(r'<a href="([^"]+)">Older returns', page1)
+        self.assertIsNotNone(next_match)
+        next_href = next_match.group(1).replace("&amp;", "&")
+        self.assertIn("tag=cam-", next_href)
+        self.assertIn("from_date=2026-01-05", next_href)
+        self.assertIn("to_date=2026-01-20", next_href)
+        page2 = self.client.get(next_href).text
+        self.assertEqual(history_tags(page2), ["CAM-01", "CAM-02", "CAM-01"])
+
+        # Member privacy preserved with date filters.
+        self.post("/login", name="sam", password="test-pass-123")
+        sam_html = self.client.get(
+            "/history?from_date=2026-01-01&to_date=2026-01-31"
+        ).text
         self.assertEqual(history_tags(sam_html), ["CAM-02"])
         self.assertNotIn("alex", sam_html)
 
