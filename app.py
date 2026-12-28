@@ -3,7 +3,9 @@ import secrets
 import sqlite3
 from pathlib import Path
 
-from flask import Flask, g, render_template
+from urllib.parse import urlencode
+
+from flask import Flask, g, render_template, url_for
 
 app = Flask(__name__)
 instance = Path(app.instance_path)
@@ -57,6 +59,19 @@ def health():
 
 @app.get("/")
 def index():
+    loans = active() if g.user else []
+    overdue_only = request.args.get("overdue_only") == "1"
+    shown_loans = (
+        [loan for loan in loans if loan["status"] == "Overdue"]
+        if overdue_only
+        else loans
+    )
+    other_args = [
+        (k, v) for k, v in request.args.items(multi=True) if k != "overdue_only"
+    ]
+    reset_overdue_url = url_for("index") + (
+        f"?{urlencode(other_args)}" if other_args else ""
+    )
     return render_template(
         "home.html",
         ready=ready_watches(g.user["id"]) if g.user else [],
@@ -65,7 +80,10 @@ def index():
             if g.user
             else []
         ),
-        loans=active() if g.user else [],
+        loans=loans,
+        shown_loans=shown_loans,
+        overdue_only=overdue_only,
+        reset_overdue_url=reset_overdue_url,
         assets=catalog() if g.user else [],
     )
 
