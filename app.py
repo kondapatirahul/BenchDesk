@@ -173,13 +173,14 @@ def add_asset():
 
 
 def catalog():
-    return (
-        db()
-        .execute(
-            "SELECT a.*, l.id AS loan FROM assets a LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL ORDER BY a.title, a.tag"
-        )
-        .fetchall()
-    )
+    query = request.args.get("q", "").strip().lower()
+    sql = """
+        SELECT a.*, l.id AS loan FROM assets a
+        LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
+        WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
+    """
+    args = [query, query]
+    return db().execute(sql + " ORDER BY a.title,a.tag", args).fetchall()
 
 
 from datetime import date, timedelta
