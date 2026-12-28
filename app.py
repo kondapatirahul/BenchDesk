@@ -225,6 +225,7 @@ def catalog():
     sort = request.args.get("sort", "")
     order = {
         "title_desc": " ORDER BY a.title DESC,a.tag",
+        "category_asc": " ORDER BY a.category ASC,a.title ASC,a.tag ASC",
     }.get(sort, " ORDER BY a.title,a.tag")
     return db().execute(sql + order, args).fetchall()
 
