@@ -45,7 +45,11 @@ def health():
 
 @app.get("/")
 def index():
-    return render_template("home.html", assets=catalog() if g.user else [])
+    return render_template(
+        "home.html",
+        loans=active() if g.user else [],
+        assets=catalog() if g.user else [],
+    )
 
 
 import re
@@ -173,6 +177,45 @@ def catalog():
         db()
         .execute(
             "SELECT a.*, l.id AS loan FROM assets a LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL ORDER BY a.title, a.tag"
+        )
+        .fetchall()
+    )
+
+
+from datetime import date, timedelta
+
+
+@app.post("/borrow/<int:asset>")
+def borrow(asset):
+    require()
+    today = date.today()
+    try:
+        with db():
+            db().execute(
+                "INSERT INTO loans(asset,borrower,issued,due) VALUES(?,?,?,?)",
+                (
+                    asset,
+                    g.user["id"],
+                    today.isoformat(),
+                    (today + timedelta(days=7)).isoformat(),
+                ),
+            )
+    except sqlite3.IntegrityError:
+        return back("Equipment unavailable.")
+    return back("Checked out for seven days.")
+
+
+def active():
+    return (
+        db()
+        .execute(
+            """
+        SELECT l.*,a.title,a.tag,u.name FROM loans l
+        JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
+        WHERE l.returned IS NULL AND (l.borrower=? OR ?=1)
+        ORDER BY l.due,l.id
+    """,
+            (g.user["id"], g.user["staff"]),
         )
         .fetchall()
     )
