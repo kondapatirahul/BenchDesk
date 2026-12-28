@@ -1877,6 +1877,74 @@ class Desk(unittest.TestCase):
         self.assertNotIn("alex", sam_html)
         self.assertEqual(400, self.client.get("/issues?scope=mine&q=lens").status_code)
 
+    def test_issue_oldest_first_sorting(self):
+        import re
+
+        def issue_ids(html):
+            return re.findall(r"<small>#(\d+) · ", html)
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(403, self.client.get("/issues?sort=oldest").status_code)
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("sam", "test-pass-123", False)  # id=2
+
+        for tag in ("A-01", "A-02", "A-03"):
+            self.post("/assets", tag=tag, title=f"Asset {tag}", category="Lab")
+
+        # Insert 3 issues with identical created timestamps to confirm deterministic ID ordering.
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO issues(asset,reporter,description,created,owner,closed,resolution) VALUES(?,?,?,?,?,?,?)",
+                [
+                    (1, 1, "Broken lens cap", "2026-01-10 12:00:00", None, None, None),
+                    (2, 2, "Loose lens ring", "2026-01-10 12:00:00", 1, "2026-01-11 09:00:00", "Fixed ring"),
+                    (3, 2, "Cracked lens hood", "2026-01-10 12:00:00", 1, None, None),
+                ],
+            )
+
+        # Default and invalid/malicious sort values fall back to newest first (i.id DESC).
+        default_html = self.client.get("/issues").text
+        self.assertEqual(issue_ids(default_html), ["3", "2", "1"])
+        self.assertNotIn('value="oldest" selected', default_html)
+
+        bad_html = self.client.get("/issues?sort=id;DROP%20TABLE%20issues--").text
+        self.assertEqual(issue_ids(bad_html), ["3", "2", "1"])
+        self.assertNotIn('value="oldest" selected', bad_html)
+
+        # Oldest First orders deterministically by lowest issue ID first.
+        oldest_html = self.client.get("/issues?sort=oldest").text
+        self.assertEqual(issue_ids(oldest_html), ["1", "2", "3"])
+        self.assertIn('value="oldest" selected', oldest_html)
+
+        # Preserves q and sort across scope links and scope inside the form.
+        combo_html = self.client.get("/issues?scope=open&q=lens&sort=oldest").text
+        self.assertEqual(issue_ids(combo_html), ["1", "3"])
+        self.assertIn('<input type="hidden" name="scope" value="open">', combo_html)
+        self.assertIn('value="lens"', combo_html)
+        self.assertIn('value="oldest" selected', combo_html)
+        self.assertIn('href="/issues?q=lens&amp;sort=oldest"', combo_html)
+        self.assertIn('href="/issues?scope=closed&amp;q=lens&amp;sort=oldest"', combo_html)
+        self.assertIn('href="/issues?scope=mine&amp;q=lens&amp;sort=oldest"', combo_html)
+        self.assertIn('href="/issues?scope=unclaimed&amp;q=lens&amp;sort=oldest"', combo_html)
+
+        # Works with staff-only mine scope.
+        self.assertEqual(
+            issue_ids(self.client.get("/issues?scope=mine&q=lens&sort=oldest").text),
+            ["2", "3"],
+        )
+
+        # Member privacy and staff-only scope guards preserved.
+        self.post("/login", name="sam", password="test-pass-123")
+        sam_html = self.client.get("/issues?q=lens&sort=oldest").text
+        self.assertEqual(issue_ids(sam_html), ["2", "3"])
+        self.assertNotIn("Broken lens cap", sam_html)
+        self.assertNotIn("alex", sam_html)
+        self.assertEqual(400, self.client.get("/issues?scope=mine&sort=oldest").status_code)
+
     def test_issue_validation(self):
         self.issue()
         self.assertIn(

@@ -757,8 +757,14 @@ def issues():
     if q:
         sql += " AND instr(unicode_casefold(i.description), :query)"
         params["query"] = q.casefold()
-    rows = db().execute(sql + " ORDER BY i.id DESC", params)
-    return render_template("issues.html", rows=rows, q=q, scope=scope)
+    orders = {
+        "oldest": " ORDER BY i.id ASC",
+    }
+    sort = request.args.get("sort", "")
+    sort = sort if sort in orders else ""
+    order = orders.get(sort, " ORDER BY i.id DESC")
+    rows = db().execute(sql + order, params)
+    return render_template("issues.html", rows=rows, q=q, scope=scope, sort=sort)
 
 
 def issue_notice(text):

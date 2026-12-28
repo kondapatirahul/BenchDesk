@@ -1,11 +1,14 @@
 {% extends "desk.html" %}
 {% block title %}Equipment reports{% endblock %}
 {% block content %}
-<nav class="panel row"><a href="{{ url_for('issues', q=q or None) }}">All</a><a href="{{ url_for('issues', scope='open', q=q or None) }}">Open</a><a href="{{ url_for('issues', scope='closed', q=q or None) }}">Closed</a>
-{% if g.user.staff %}<a href="{{ url_for('issues', scope='mine', q=q or None) }}">Assigned to me</a><a href="{{ url_for('issues', scope='unclaimed', q=q or None) }}">Unclaimed</a>{% endif %}</nav>
+<nav class="panel row"><a href="{{ url_for('issues', q=q or None, sort=sort or None) }}">All</a><a href="{{ url_for('issues', scope='open', q=q or None, sort=sort or None) }}">Open</a><a href="{{ url_for('issues', scope='closed', q=q or None, sort=sort or None) }}">Closed</a>
+{% if g.user.staff %}<a href="{{ url_for('issues', scope='mine', q=q or None, sort=sort or None) }}">Assigned to me</a><a href="{{ url_for('issues', scope='unclaimed', q=q or None, sort=sort or None) }}">Unclaimed</a>{% endif %}</nav>
 <form class="panel row" method="get">
 {% if scope != 'all' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
 <label>Description<input name="q" value="{{ q }}" placeholder="Search descriptions"></label>
+<label>Sort<select name="sort"><option value="">Newest First</option>
+<option value="oldest" {% if sort=='oldest' %}selected{% endif %}>Oldest First</option>
+</select></label>
 <button>Search</button><a href="{{ url_for('issues') }}" class="clear-filters" aria-label="Clear issue search">Clear Search</a></form>
 {% for row in rows %}
 <article class="panel">
