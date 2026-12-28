@@ -90,3 +90,5 @@ CREATE TRIGGER IF NOT EXISTS record_release AFTER DELETE ON repairs
 BEGIN
  UPDATE repair_log SET closed=CURRENT_TIMESTAMP WHERE asset=OLD.asset AND closed IS NULL;
 END;
+
+CREATE INDEX IF NOT EXISTS issued_assets ON loans(issued,asset,borrower);

@@ -445,3 +445,42 @@ def repairs():
         (tag, tag),
     )
     return render_template("repairs.html", rows=rows, tag=tag)
+
+
+def inventory_summary():
+    return db().execute("""
+        SELECT a.category, COUNT(*) AS total,
+          COUNT(l.id) AS borrowed, COUNT(r.asset) AS repairs,
+          COUNT(*)-COUNT(l.id)-COUNT(r.asset) AS available
+        FROM assets a LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
+        LEFT JOIN repairs r ON r.asset=a.id
+        GROUP BY a.category ORDER BY a.category
+    """).fetchall()
+
+
+def usage_since(start):
+    return (
+        db()
+        .execute(
+            """
+        SELECT a.tag,a.title,COUNT(*) AS uses,COUNT(DISTINCT l.borrower) AS members
+        FROM loans l JOIN assets a ON a.id=l.asset
+        WHERE l.issued BETWEEN ? AND ?
+        GROUP BY a.id ORDER BY uses DESC,a.tag LIMIT 10
+    """,
+            (start.isoformat(), date.today().isoformat()),
+        )
+        .fetchall()
+    )
+
+
+@app.get("/usage")
+def usage():
+    require(staff=True)
+    days = request.args.get("days", 30, type=int)
+    if days not in (7, 30, 90):
+        abort(400)
+    start = date.today() - timedelta(days=days - 1)
+    return render_template(
+        "usage.html", stock=inventory_summary(), popular=usage_since(start), days=days
+    )

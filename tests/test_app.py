@@ -274,3 +274,19 @@ class Desk(unittest.TestCase):
         self.assertIn("&lt;em&gt;", self.client.get("/repairs").text)
         self.user("kim")
         self.assertEqual(403, self.client.get("/repairs").status_code)
+
+    def test_usage_counts(self):
+        self.checkout()
+        self.post("/receive/1")
+        self.post("/borrow/1")
+        self.asset("MIC")
+        self.post("/repair/2", reason="test")
+        page = self.client.get("/usage?days=7").text
+        self.assertIn("0 available · 1 on loan · 1 under repair", page)
+        self.assertIn("Loans 2 · Borrowers 1", page)
+
+    def test_report_access(self):
+        self.user(staff=True)
+        self.assertEqual(400, self.client.get("/usage?days=8").status_code)
+        self.user("neo")
+        self.assertEqual(403, self.client.get("/usage").status_code)
