@@ -50,6 +50,8 @@ button.copy-tag,button.copy-location {font-size:.85rem;padding:.2rem .5rem}
 .copy-feedback {font-size:.8rem;padding:.2rem .55rem;border-radius:12px}
 .copy-feedback.notice {padding:.2rem .55rem}
 .copy-feedback.error {color:#a53219;background:#ffece5;font-weight:600}
+a.clear-filters {color:#145349;font-size:.95rem;font-weight:650;padding:.45rem .75rem;border:1px solid #b7c6bc;border-radius:9px;text-decoration:none;white-space:nowrap}
+a.clear-filters:hover {background:#f5f5ef;text-decoration:underline}
 
 @media print {
   header,nav,form,button,.notice,.copy-feedback {display:none}

@@ -100,7 +100,7 @@
 <label>Sort<select name="sort"><option value="">Equipment Name: A–Z</option>
 <option value="title_desc" {% if request.args.get('sort')=='title_desc' %}selected{% endif %}>Equipment Name: Z–A</option>
 </select></label>
-<button>Search</button><a href="/">Clear</a>
+<button>Search</button><a href="{{ url_for('index') }}" class="clear-filters" aria-label="Clear all catalog filters">Clear Filters</a>
 </form>
 <!-- filters -->
 <div class="grid">
