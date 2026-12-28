@@ -298,3 +298,17 @@ def completed(before):
         )
         .fetchall()
     )
+
+
+@app.get("/history")
+def history():
+    require()
+    try:
+        day = date.fromisoformat(request.args.get("day", "9999-12-31"))
+        key = int(request.args.get("key", 2**63 - 1))
+        if not 0 < key < 2**63:
+            abort(400)
+    except ValueError:
+        abort(400)
+    rows = completed((day.isoformat(), key))
+    return render_template("history.html", rows=rows[:20], more=len(rows) > 20)
