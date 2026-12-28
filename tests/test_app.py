@@ -731,6 +731,18 @@ class Desk(unittest.TestCase):
         self.assertIn("Schema version 7", result.output)
         self.assertEqual(before, path.read_bytes())
 
+    def test_verify_backup_rejects_missing_file(self):
+        path = app.config["DATABASE"].with_name("absent-backup.sqlite3")
+        path.unlink(missing_ok=True)
+
+        result = app.test_cli_runner().invoke(
+            args=["verify-backup", str(path)]
+        )
+
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("does not exist", result.output.lower())
+        self.assertNotIn("Traceback", result.output)
+
     def test_verify_backup_rejects_non_database_file(self):
         path = app.config["DATABASE"].with_name("invalid-backup.db")
         path.write_bytes(b"This is not a SQLite database")
