@@ -29,3 +29,5 @@ article h3 {font-size:1.4rem;margin:.6rem 0}
 
 input[type=checkbox] {display:inline;width:auto;margin:0;accent-color:#145349}
 .row label {min-width:0}
+
+article details {margin-top:1rem}

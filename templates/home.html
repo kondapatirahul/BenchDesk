@@ -68,8 +68,16 @@
 {% for item in assets %}
 <article><small>{{ item.category }} / {{ item.tag }}</small>
 <h3>{{ item.title }}</h3>
-{% if item.loan %}<span class="badge">On loan</span>
+{% if item.reason %}<span class="badge">Under repair</span>
+{% if g.user.staff %}<p>{{ item.reason }}</p>
+<form method="post" action="/restore/{{ item.id }}">{{ token() }}<button>Clear hold</button></form>{% endif %}
+{% elif item.loan %}<span class="badge">On loan</span>
 {% else %}<form method="post" action="/borrow/{{ item.id }}">{{ token() }}<button>Borrow · 7 days</button></form>{% endif %}
+{% if g.user.staff and not item.loan and not item.reason %}
+<details><summary>Place repair hold</summary>
+<form method="post" action="/repair/{{ item.id }}">{{ token() }}
+<label>Staff note<input name="reason" maxlength="120" required></label><button>Place hold</button></form></details>
+{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
