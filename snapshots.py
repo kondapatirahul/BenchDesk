@@ -15,6 +15,22 @@ def snapshot(source, destination):
         with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as origin:
             with closing(sqlite3.connect(destination)) as copy:
                 origin.backup(copy)
+                verify(copy)
     except Exception:
         destination.unlink(missing_ok=True)
         raise
+
+
+def verify(connection):
+    if connection.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+        raise ValueError("Database integrity check failed.")
+    if connection.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Dangling database references found.")
+    tables = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+    }
+    if not {"users", "loans", "assets", "repairs"} <= tables:
+        raise ValueError("Missing desk tables.")
