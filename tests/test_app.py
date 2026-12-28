@@ -546,3 +546,20 @@ class Desk(unittest.TestCase):
         self.assertIn("loan status", self.post("/inspect/1", room="E").text)
         self.user("dev")
         self.assertEqual(403, self.post("/inspect/1", room="X").status_code)
+
+    def test_latest_inspection(self):
+        self.inspection()
+        self.assertIn("Mismatch", self.client.get("/inspections?flagged=1").text)
+        self.post("/inspect/1", room="west")
+        self.assertIn("No matching", self.client.get("/inspections?flagged=1").text)
+        self.assertIn("Matched", self.client.get("/inspections").text)
+
+    def test_inspection_download(self):
+        self.setup_asset()
+        self.post("/inspect/1", room="=bad")
+        result = self.client.get("/inspections.csv")
+        self.assertIn("'=bad", result.text)
+        self.assertIn("Unassigned at check", result.text)
+        self.user("jaya")
+        for path in ["/inspections", "/inspections.csv"]:
+            self.assertEqual(403, self.client.get(path).status_code)
