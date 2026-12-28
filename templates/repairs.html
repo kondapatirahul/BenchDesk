@@ -4,11 +4,12 @@
 <body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
 <main><h1>Repair history</h1>
 <form class="row panel" method="get"><label>Asset tag<input name="tag" value="{{ tag }}"></label>
-<button>Find repairs</button><a href="/repairs">Clear</a></form>
-<p>Latest 100 entries · UTC · <a href="{{ url_for('repairs_export', tag=tag or None) }}" download>Export CSV</a></p>
+<label>Reason<input name="q" value="{{ q }}" placeholder="Search reasons"></label>
+<button>Find repairs</button><a href="{{ url_for('repairs') }}" class="clear-filters" aria-label="Clear repair history filters">Clear Filters</a></form>
+<p>Latest 100 entries · UTC · <a href="{{ url_for('repairs_export', tag=tag or None, q=q or None) }}" download>Export CSV</a></p>
 {% for row in rows %}
 <article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
 <p>{{ row.note }}</p>
 Opened {{ row.opened or 'before tracking began' }} · {{ 'Closed ' ~ row.closed if row.closed else 'In progress' }}
-</article>{% else %}<p>No repair records.</p>{% endfor %}
+</article>{% else %}<p>{% if q and tag %}No repair records for "{{ tag }}" matching "{{ q }}".{% elif q %}No repair records matching "{{ q }}".{% elif tag %}No repair records for "{{ tag }}".{% else %}No repair records.{% endif %}</p>{% endfor %}
 </main></body></html>
