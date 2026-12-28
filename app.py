@@ -775,3 +775,23 @@ def ready_watches(member):
         )
         .fetchall()
     )
+
+
+@app.post("/watch/clear-ready")
+def clear_ready():
+    require()
+    tags = request.form.getlist("shown")
+    if not 1 <= len(tags) <= 3 or any(
+        not re.fullmatch("[0-9]{1,18}", tag) for tag in tags
+    ):
+        abort(400)
+    with db():
+        db().executemany(
+            """
+            DELETE FROM watches WHERE member=? AND asset=?
+            AND NOT EXISTS(SELECT 1 FROM loans WHERE asset=watches.asset AND returned IS NULL)
+            AND NOT EXISTS(SELECT 1 FROM repairs WHERE asset=watches.asset)
+        """,
+            [(g.user["id"], tag) for tag in tags],
+        )
+    return back("Available watches updated.")

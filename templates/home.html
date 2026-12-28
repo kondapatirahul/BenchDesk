@@ -38,6 +38,9 @@
 <strong>Back at the desk · {{ ready|length }}</strong>
 <ul>{% for row in ready[:3] %}<li>{{ row.title }} · {{ row.tag }}</li>{% endfor %}</ul>
 <a href="/?watching=1&amp;free=1">View available watches</a>
+<form method="post" action="/watch/clear-ready">{{ token() }}
+{% for row in ready[:3] %}<input type="hidden" name="shown" value="{{ row.id }}">{% endfor %}
+<button class="link">Stop watching listed items</button></form>
 <p>These items are available now. Watching does not reserve them.</p>
 </section>{% endif %}
 <h2>Welcome, {{ g.user.name }}</h2>
