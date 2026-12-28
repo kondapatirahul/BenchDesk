@@ -92,3 +92,8 @@ BEGIN
 END;
 
 CREATE INDEX IF NOT EXISTS issued_assets ON loans(issued,asset,borrower);
+
+CREATE TABLE IF NOT EXISTS session_versions (
+ member INTEGER PRIMARY KEY REFERENCES users(id),
+ version INTEGER NOT NULL DEFAULT 0
+);
