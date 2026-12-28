@@ -5,11 +5,14 @@
 <main><h1>Repair history</h1>
 <form class="row panel" method="get"><label>Asset tag<input name="tag" value="{{ tag }}"></label>
 <label>Reason<input name="q" value="{{ q }}" placeholder="Search reasons"></label>
+<label>From Date<input type="date" name="from_date" value="{{ from_date }}"></label>
+<label>To Date<input type="date" name="to_date" value="{{ to_date }}"></label>
 <button>Find repairs</button><a href="{{ url_for('repairs') }}" class="clear-filters" aria-label="Clear repair history filters">Clear Filters</a></form>
-<p>Latest 100 entries · UTC · <a href="{{ url_for('repairs_export', tag=tag or None, q=q or None) }}" download>Export CSV</a></p>
+{% if date_error %}<p class="notice" role="status">{{ date_error }}</p>{% endif %}
+<p>Latest 100 entries · UTC · <a href="{{ url_for('repairs_export', tag=tag or None, q=q or None, from_date=from_date or None, to_date=to_date or None) }}" download>Export CSV</a></p>
 {% for row in rows %}
 <article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
 <p>{{ row.note }}</p>
 Opened {{ row.opened or 'before tracking began' }} · {{ 'Closed ' ~ row.closed if row.closed else 'In progress' }}
-</article>{% else %}<p>{% if q and tag %}No repair records for "{{ tag }}" matching "{{ q }}".{% elif q %}No repair records matching "{{ q }}".{% elif tag %}No repair records for "{{ tag }}".{% else %}No repair records.{% endif %}</p>{% endfor %}
+</article>{% else %}<p>{% if q and tag and (from_date or to_date) %}No repair records for "{{ tag }}" matching "{{ q }}" in the selected date range.{% elif q and tag %}No repair records for "{{ tag }}" matching "{{ q }}".{% elif q and (from_date or to_date) %}No repair records matching "{{ q }}" in the selected date range.{% elif tag and (from_date or to_date) %}No repair records for "{{ tag }}" in the selected date range.{% elif from_date or to_date %}No repair records in the selected date range.{% elif q %}No repair records matching "{{ q }}".{% elif tag %}No repair records for "{{ tag }}".{% else %}No repair records.{% endif %}</p>{% endfor %}
 </main></body></html>
