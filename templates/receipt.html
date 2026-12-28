@@ -7,7 +7,7 @@
 <p>Borrowed by {{ batch.borrower }} on {{ batch.issued }}</p>
 {% for piece in pieces %}
 <article class="row panel"><strong>{{ piece.tag }} · {{ piece.title }}</strong>
-{% if piece.returned %}Returned {{ piece.returned }}{% else %}Due {{ piece.due }}{% endif %}</article>
+{% if piece.returned %}Returned {{ piece.returned }}{% else %}Due {{ piece.due }}{% if piece.renewed %} · Renewed{% endif %}{% endif %}</article>
 {% endfor %}
 {% set pending=pieces|rejectattr('returned')|list %}
 {% if g.user.staff and pending %}
@@ -16,5 +16,11 @@
 <p>Confirm all {{ pending|length }} remaining pieces. For a partial return, use the desk.</p>
 <button>Receive remaining pieces</button></form>
 {% elif not pending %}<p class="badge">Fully returned</p>{% endif %}
+{% if pending and batch.member==g.user.id %}
+{% if pending|selectattr("renewed")|list or pending|selectattr("due","lt",today)|list %}
+<p>Joint renewal unavailable. Check individual deadlines at the desk.</p>
+{% else %}
+<form method="post" action="/kits/receipts/{{ batch.id }}/renew">{{ csrf() }}
+<button>Renew outstanding pieces · 7 days</button></form>{% endif %}{% endif %}
 <!-- forms -->
 {% endblock %}

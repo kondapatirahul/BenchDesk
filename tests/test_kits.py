@@ -149,3 +149,24 @@ class Kits(unittest.TestCase):
             self.assertIn("exactly once", self.post(url, tags=tags).text)
         self.assertEqual(0, self.scalar("SELECT count(returned) FROM loans"))
         self.assertIn("Kit received", self.post(url, tags="MIC,CAM").text)
+
+    def test_joint_renewal(self):
+        self.borrow()
+        url = "/kits/receipts/1/renew"
+        self.assertIn("Kit extended", self.post(url).text)
+        self.assertIn("cannot be renewed", self.post(url).text)
+        self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM extensions"))
+        self.assertEqual(
+            2,
+            self.scalar(
+                "SELECT count(*) FROM extensions e JOIN loans l ON e.loan=l.id WHERE date(e.original_due,'+7 days')=l.due"
+            ),
+        )
+
+    def test_mixed_renewal(self):
+        self.borrow()
+        self.post("/renew/1")
+        self.assertIn("cannot be renewed", self.post("/kits/receipts/1/renew").text)
+        self.assertEqual(1, self.scalar("SELECT COUNT(*) FROM extensions"))
+        self.login(1)
+        self.assertEqual(403, self.post("/kits/receipts/1/renew").status_code)

@@ -113,6 +113,22 @@ def receive_kit(conn, batch, tags):
     return True
 
 
+def renew_batch(conn, batch):
+    conn.execute("BEGIN IMMEDIATE")
+    header, parts = receipt_data(conn, batch)
+    if header["member"] != g.user["id"]:
+        abort(403)
+    pending = [p for p in parts if not p["returned"]]
+    today = date.today().isoformat()
+    if not pending or any(p["renewed"] or p["due"] < today for p in pending):
+        return False
+    conn.executemany(
+        "INSERT INTO extensions(loan,original_due,renewed) VALUES(?,?,?)",
+        [(p["id"], p["due"], today) for p in pending],
+    )
+    return True
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
@@ -201,7 +217,9 @@ def install(app, db, require, spreadsheet_cell):
     def kit_receipt(batch):
         require()
         header, pieces = receipt_data(db(), batch)
-        return render_template("receipt.html", batch=header, pieces=pieces)
+        return render_template(
+            "receipt.html", batch=header, pieces=pieces, today=date.today().isoformat()
+        )
 
     @app.get("/kits/receipts")
     def kit_receipts():
@@ -235,4 +253,16 @@ def install(app, db, require, spreadsheet_cell):
         with db() as conn:
             done = receive_kit(conn, batch, request.form["tags"])
         flash("Kit received." if done else "Enter each outstanding tag exactly once.")
+        return redirect(f"/kits/receipts/{batch}", code=303)
+
+    @app.post("/kits/receipts/<int:batch>/renew")
+    def extend_kit(batch):
+        require()
+        with db() as conn:
+            done = renew_batch(conn, batch)
+        flash(
+            "Kit extended by seven days."
+            if done
+            else "One or more pieces cannot be renewed."
+        )
         return redirect(f"/kits/receipts/{batch}", code=303)
