@@ -27,3 +27,15 @@ jobs:
             echo "Invalid backup passed verification"
             exit 1
           fi
+
+      - name: Check anonymous kit access and database integrity
+        run: |
+          python - <<'PYTHON'
+          from app import app
+          client = app.test_client()
+          for path in ("/kits", "/kits/receipts", "/kits/archive", "/kits/usage.csv"):
+              response = client.get(path)
+              if response.status_code != 403:
+                  raise SystemExit(f"Unexpected access to {path}: {response.status_code}")
+          PYTHON
+          python -m flask --app app check-db
