@@ -700,3 +700,13 @@ def issue_hold(number):
     return issue_notice(
         "Repair hold placed." if result.rowcount else "Claim an open report first."
     )
+
+
+def case_totals():
+    return db().execute("""
+        SELECT COUNT(*) FILTER (WHERE closed IS NULL AND owner IS NULL) AS waiting,
+               COUNT(*) FILTER (WHERE closed IS NULL AND owner IS NOT NULL) AS reviewing,
+               COUNT(closed) AS finished,
+               COUNT(*) FILTER (WHERE closed IS NULL AND created<=datetime('now','-48 hours')) AS stale
+        FROM issues
+    """).fetchone()
