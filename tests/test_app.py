@@ -120,7 +120,9 @@ class Desk(unittest.TestCase):
         def catalog_items(query=""):
             html = self.client.get("/" + query).text
             return re.findall(
-                r"<small>[^<]+ / ([^<]+)</small>\s*<h3>([^<]+)</h3>", html
+                r"<small>[^<]+ / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
             )
 
         self.user(staff=True)
@@ -158,7 +160,9 @@ class Desk(unittest.TestCase):
         def catalog_items(query):
             html = self.client.get("/" + query).text
             return re.findall(
-                r"<small>[^<]+ / ([^<]+)</small>\s*<h3>([^<]+)</h3>", html
+                r"<small>[^<]+ / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
             )
 
         self.user(staff=True)
@@ -201,6 +205,38 @@ class Desk(unittest.TestCase):
             catalog_items("?watching=1&sort=title_desc"),
             [("L-01", "Lamp")],
         )
+
+    def test_copy_tag_controls(self):
+        self.user(staff=True)
+        self.asset("CAM-01", "Camera")
+        self.asset("TRP-02", "Tripod")
+
+        response = self.client.get("/?sort=title_desc")
+        html = response.text
+
+        # External CSP-compliant script is linked and served.
+        self.assertIn('<script src="/static/copy-tag.js" defer></script>', html)
+        self.assertNotIn("onclick=", html)
+        with self.client.get("/static/copy-tag.js") as script:
+            self.assertEqual(script.status_code, 200)
+            self.assertIn("clipboard", script.text)
+
+        # Each equipment row has its own Copy button and accessible feedback slot.
+        for tag in ("CAM-01", "TRP-02"):
+            self.assertIn(
+                f'<button type="button" class="link copy-tag" data-tag="{tag}" '
+                f'aria-label="Copy equipment tag {tag}">Copy</button>',
+                html,
+            )
+        self.assertEqual(
+            html.count('<span class="copy-feedback" role="status" aria-live="polite" hidden></span>'),
+            2,
+        )
+        # Filtered/sorted catalog preserves Copy controls.
+        self.assertLess(html.index('data-tag="TRP-02"'), html.index('data-tag="CAM-01"'))
+        filtered = self.client.get("/?q=CAM-01").text
+        self.assertIn('data-tag="CAM-01"', filtered)
+        self.assertNotIn('data-tag="TRP-02"', filtered)
 
     def test_repairs(self):
         self.setup_asset()

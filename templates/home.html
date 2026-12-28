@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BenchDesk · Campus equipment</title>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/copy-tag.js" defer></script>
 </head>
 <body>
 <header><strong><span>▦</span> BenchDesk</strong>{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
@@ -104,7 +105,7 @@
 <!-- filters -->
 <div class="grid">
 {% for item in assets %}
-<article><small>{{ item.category }} / {{ item.tag }}</small>
+<article><div class="row tag-row"><small>{{ item.category }} / {{ item.tag }}</small><span class="copy-control"><button type="button" class="link copy-tag" data-tag="{{ item.tag }}" aria-label="Copy equipment tag {{ item.tag }}">Copy</button><span class="copy-feedback" role="status" aria-live="polite" hidden></span></span></div>
 <h3>{{ item.title }}</h3>
 {% if item.room %}<p>{{ item.room }}{% if item.shelf %} · {{ item.shelf }}{% endif %}</p>{% endif %}
 {% if item.reason %}<span class="badge">Under repair</span>
