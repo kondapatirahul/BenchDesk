@@ -357,7 +357,10 @@ class Desk(unittest.TestCase):
             )
 
         # Default catalog pages remain unaffected on other routes.
-        self.assertIn('<a href="/repairs">Clear</a>', self.client.get("/repairs").text)
+        self.assertIn(
+            '<a href="/repairs" class="clear-filters" aria-label="Clear repair history filters">Clear Filters</a>',
+            self.client.get("/repairs").text,
+        )
         self.assertIn('<a href="/kits">Clear</a>', self.client.get("/kits").text)
 
     def test_catalog_sort_category_alphabetical(self):
@@ -1546,6 +1549,104 @@ class Desk(unittest.TestCase):
         # Non-staff member is forbidden.
         self.user("kim")
         self.assertEqual(403, self.client.get("/repairs.csv").status_code)
+
+    def test_repair_reason_search(self):
+        import csv
+        import io
+        import re
+
+        def repair_notes(html):
+            return re.findall(r"<p>([^<]+)</p>\s*Opened", html)
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(403, self.client.get("/repairs?q=lens").status_code)
+        self.assertEqual(403, self.client.get("/repairs.csv?q=lens").status_code)
+
+        self.user(staff=True)
+        self.post("/assets", tag="CAM-01", title="Camera", category="Media")
+        self.post("/assets", tag="MIC-01", title="Microphone", category="Audio")
+
+        self.post("/repair/1", reason="Broken front lens")
+        self.post("/restore/1")
+        self.post("/repair/1", reason="Sticky focus ring")
+        self.post("/restore/1")
+        self.post("/repair/2", reason="Loose lens connector")
+
+        # Exact, trimmed, and case-insensitive match.
+        exact_html = self.client.get("/repairs?q=%20STICKY%20FOCUS%20RING%20").text
+        self.assertEqual(repair_notes(exact_html), ["Sticky focus ring"])
+        self.assertIn('value="STICKY FOCUS RING"', exact_html)
+
+        # Partial case-insensitive match preserves id DESC ordering.
+        partial_html = self.client.get("/repairs?q=LENS").text
+        self.assertEqual(
+            repair_notes(partial_html),
+            ["Loose lens connector", "Broken front lens"],
+        )
+        # Export CSV link preserves q.
+        self.assertIn('href="/repairs.csv?q=LENS" download', partial_html)
+
+        # Combined tag + reason filter.
+        combo_html = self.client.get("/repairs?tag=cam-01&q=lens").text
+        self.assertEqual(repair_notes(combo_html), ["Broken front lens"])
+        self.assertIn('href="/repairs.csv?tag=cam-01&amp;q=lens" download', combo_html)
+
+        # Export CSV preserves both tag and reason filters.
+        csv_resp = self.client.get("/repairs.csv?tag=cam-01&q=lens")
+        rows = list(csv.reader(io.StringIO(csv_resp.text)))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][0], "CAM-01")
+        self.assertEqual(rows[1][2], "Broken front lens")
+
+        # Export CSV preserves reason filter alone.
+        q_csv_rows = list(
+            csv.reader(io.StringIO(self.client.get("/repairs.csv?q=lens").text))
+        )
+        self.assertEqual(len(q_csv_rows), 3)
+        self.assertEqual(
+            [r[2] for r in q_csv_rows[1:]],
+            ["Loose lens connector", "Broken front lens"],
+        )
+
+        # Empty / whitespace-only search returns full history.
+        self.assertEqual(
+            repair_notes(self.client.get("/repairs?q=%20%20").text),
+            ["Loose lens connector", "Sticky focus ring", "Broken front lens"],
+        )
+
+        # SQL wildcard and injection-like input are treated literally.
+        for bad in ("%25", "' OR '1'='1"):
+            bad_html = self.client.get(f"/repairs?q={bad}").text
+            self.assertEqual(repair_notes(bad_html), [])
+            self.assertIn("No repair records matching", bad_html)
+
+        # Useful empty states.
+        self.assertIn(
+            'No repair records matching "missing".',
+            self.client.get("/repairs?q=missing").text,
+        )
+        self.assertIn(
+            'No repair records for "CAM-01" matching "connector".',
+            self.client.get("/repairs?tag=CAM-01&q=connector").text,
+        )
+
+        # Clear Filters restores complete repair history.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear repair history filters">Clear Filters</a>',
+            combo_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/repairs")
+        self.assertEqual(
+            repair_notes(self.client.get(match.group(1)).text),
+            ["Loose lens connector", "Sticky focus ring", "Broken front lens"],
+        )
+
+        # Non-staff member remains forbidden.
+        self.user("kim")
+        self.assertEqual(403, self.client.get("/repairs?q=lens").status_code)
+        self.assertEqual(403, self.client.get("/repairs.csv?q=lens").status_code)
 
     def test_usage_counts(self):
         self.checkout()

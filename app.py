@@ -533,32 +533,40 @@ def location(asset):
     return back("Location updated.")
 
 
-def repair_rows(tag, limit=None):
+def repair_rows(tag, q="", limit=None):
+    query = q.strip().casefold()
     sql = """
         SELECT h.*,a.tag,a.title FROM repair_log h JOIN assets a ON a.id=h.asset
-        WHERE ?='' OR a.tag=? COLLATE NOCASE
-        ORDER BY h.id DESC
+        WHERE (?='' OR a.tag=? COLLATE NOCASE)
     """
+    args = [tag, tag]
+    if query:
+        sql += " AND instr(unicode_casefold(h.note),?)"
+        args.append(query)
+    sql += " ORDER BY h.id DESC"
     if limit is not None:
-        return db().execute(sql + " LIMIT ?", (tag, tag, limit))
-    return db().execute(sql, (tag, tag))
+        sql += " LIMIT ?"
+        args.append(limit)
+    return db().execute(sql, args)
 
 
 @app.get("/repairs")
 def repairs():
     require(staff=True)
     tag = request.args.get("tag", "").strip()
-    return render_template("repairs.html", rows=repair_rows(tag, 100), tag=tag)
+    q = request.args.get("q", "").strip()
+    return render_template("repairs.html", rows=repair_rows(tag, q, 100), tag=tag, q=q)
 
 
 @app.get("/repairs.csv")
 def repairs_export():
     require(staff=True)
     tag = request.args.get("tag", "").strip()
+    q = request.args.get("q", "").strip()
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"])
-    for row in repair_rows(tag):
+    for row in repair_rows(tag, q):
         status = "Closed" if row["closed"] else "In progress"
         writer.writerow(
             [
