@@ -4,7 +4,7 @@
 <p>Latest inspection for each asset. Expected rooms reflect assignments at inspection time.</p>
 <nav class="panel row"><strong>{{ rows|length }} items</strong>
 {% if flagged %}<a href="/inspections">Show all</a>{% else %}<a href="?flagged=1">Needs review</a>{% endif %}
-<!-- export --></nav>
+<a href="/inspections.csv">Export all checks</a></nav>
 {% for row in rows %}
 <article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
 <a href="{{ url_for('index',q=row.tag) }}">Open catalog</a>

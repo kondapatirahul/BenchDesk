@@ -848,3 +848,28 @@ def inspections():
         if not flagged or r["outcome"] not in ("Matched", "On loan")
     ]
     return render_template("inspections.html", rows=rows, flagged=flagged)
+
+
+@app.get("/inspections.csv")
+def inspection_export():
+    require(staff=True)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "Tag",
+            "Equipment",
+            "Expected",
+            "Observed",
+            "Inspected UTC",
+            "Inspector",
+            "Outcome",
+        ]
+    )
+    for row in inspection_rows():
+        writer.writerow([spreadsheet_cell(value) for value in row])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=inspections.csv"},
+    )
