@@ -13,3 +13,14 @@ CREATE TABLE IF NOT EXISTS assets (
  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
  category TEXT NOT NULL CHECK(length(category) BETWEEN 1 AND 40)
 );
+
+CREATE TABLE IF NOT EXISTS loans (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ borrower INTEGER NOT NULL REFERENCES users(id),
+ issued TEXT NOT NULL,
+ due TEXT NOT NULL CHECK(due >= issued),
+ returned TEXT CHECK(returned IS NULL OR returned >= issued)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS active_asset ON loans(asset) WHERE returned IS NULL;
+CREATE INDEX IF NOT EXISTS member_loans ON loans(borrower,returned);

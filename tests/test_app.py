@@ -75,3 +75,18 @@ class Desk(unittest.TestCase):
         self.assertIn(b"already", self.asset("cam-01").data)
         self.assertIn(b"Check the asset", self.asset("bad tag").data)
         self.assertIn(b"&lt;b&gt;", self.asset("CAM-02", "<b>").data)
+
+    def checkout(self):
+        self.setup_asset()
+        return self.post("/borrow/1")
+
+    def test_exclusive(self):
+        self.assertIn(b"On loan", self.checkout().data)
+        self.assertIn(b"unavailable", self.post("/borrow/1").data)
+        self.assertIn(b"unavailable", self.post("/borrow/999").data)
+
+    def test_private_loans(self):
+        self.checkout()
+        page = self.user("sara").data
+        self.assertNotIn(b"alex", page)
+        self.assertIn(b"No active loans", page)

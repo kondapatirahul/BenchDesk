@@ -42,6 +42,14 @@
 <label>Category<input required name="category" maxlength="40"></label>
 <button>Add equipment</button></form></details>
 {% endif %}
+<h2>{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ loans|length }}</h2>
+{% for loan in loans %}
+<div class="panel row"><strong>{{ loan.title }} · {{ loan.tag }}</strong>
+{% if g.user.staff %}{{ loan.name }}{% endif %}
+<span>Due {{ loan.due }}</span>
+<!-- return -->
+</div>
+{% else %}<p>No active loans.</p>{% endfor %}
 <!-- loans -->
 <h2>Equipment <span>· {{ assets|length }}</span></h2>
 <!-- filters -->
@@ -49,6 +57,8 @@
 {% for item in assets %}
 <article><small>{{ item.category }} / {{ item.tag }}</small>
 <h3>{{ item.title }}</h3>
+{% if item.loan %}<span class="badge">On loan</span>
+{% else %}<form method="post" action="/borrow/{{ item.id }}">{{ token() }}<button>Borrow · 7 days</button></form>{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
