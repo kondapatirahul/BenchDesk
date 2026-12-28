@@ -65,3 +65,10 @@ WHEN NEW.returned IS NULL AND EXISTS (
  SELECT 1 FROM loans WHERE borrower=NEW.borrower AND returned IS NULL AND due<NEW.issued
 )
 BEGIN SELECT RAISE(ABORT,'overdue'); END;
+
+CREATE TABLE IF NOT EXISTS locations (
+ asset INTEGER PRIMARY KEY REFERENCES assets(id),
+ room TEXT NOT NULL CHECK(length(room) BETWEEN 1 AND 50),
+ shelf TEXT NOT NULL CHECK(length(shelf)<=30)
+);
+CREATE INDEX IF NOT EXISTS room_lookup ON locations(room,asset);
