@@ -99,6 +99,7 @@
 <label><input type="checkbox" name="watching" value="1" {% if request.args.get('watching')=='1' %}checked{% endif %}> Watching</label>
 <label>Sort<select name="sort"><option value="">Equipment Name: A–Z</option>
 <option value="title_desc" {% if request.args.get('sort')=='title_desc' %}selected{% endif %}>Equipment Name: Z–A</option>
+<option value="category_asc" {% if request.args.get('sort')=='category_asc' %}selected{% endif %}>Category: A–Z</option>
 </select></label>
 <button>Search</button><a href="{{ url_for('index') }}" class="clear-filters" aria-label="Clear all catalog filters">Clear Filters</a>
 </form>

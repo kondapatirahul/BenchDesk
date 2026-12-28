@@ -360,6 +360,125 @@ class Desk(unittest.TestCase):
         self.assertIn('<a href="/repairs">Clear</a>', self.client.get("/repairs").text)
         self.assertIn('<a href="/kits">Clear</a>', self.client.get("/kits").text)
 
+    def test_catalog_sort_category_alphabetical(self):
+        import re
+
+        def catalog_items(query=""):
+            html = self.client.get("/" + query).text
+            return re.findall(
+                r"<small>([^<]+) / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
+            )
+
+        self.user(staff=True)
+        self.post("/assets", tag="M-02", title="Tripod", category="Media")
+        self.post("/assets", tag="A-02", title="Mic", category="Audio")
+        self.post("/assets", tag="L-01", title="Scope", category="Lab")
+        self.post("/assets", tag="A-01", title="Mic", category="Audio")
+        self.post("/assets", tag="A-03", title="Amplifier", category="Audio")
+        self.post("/assets", tag="M-01", title="Camera", category="Media")
+
+        # Default ordering remains title ASC, tag ASC.
+        expected_default = [
+            ("Audio", "A-03", "Amplifier"),
+            ("Media", "M-01", "Camera"),
+            ("Audio", "A-01", "Mic"),
+            ("Audio", "A-02", "Mic"),
+            ("Lab", "L-01", "Scope"),
+            ("Media", "M-02", "Tripod"),
+        ]
+        self.assertEqual(catalog_items(), expected_default)
+        self.assertEqual(
+            catalog_items("?sort=category;DROP%20TABLE%20assets--"), expected_default
+        )
+
+        # Existing Z-A sorting remains intact.
+        self.assertEqual(
+            catalog_items("?sort=title_desc"),
+            [
+                ("Media", "M-02", "Tripod"),
+                ("Lab", "L-01", "Scope"),
+                ("Audio", "A-01", "Mic"),
+                ("Audio", "A-02", "Mic"),
+                ("Media", "M-01", "Camera"),
+                ("Audio", "A-03", "Amplifier"),
+            ],
+        )
+
+        # Category: A-Z sorts by category ASC, title ASC, tag ASC.
+        cat_html = self.client.get("/?sort=category_asc").text
+        self.assertIn('value="category_asc" selected', cat_html)
+        self.assertEqual(
+            catalog_items("?sort=category_asc"),
+            [
+                ("Audio", "A-03", "Amplifier"),
+                ("Audio", "A-01", "Mic"),
+                ("Audio", "A-02", "Mic"),
+                ("Lab", "L-01", "Scope"),
+                ("Media", "M-01", "Camera"),
+                ("Media", "M-02", "Tripod"),
+            ],
+        )
+
+        # Combine Category: A-Z with room, availability, search, saved, watching, and category filters.
+        self.post("/location/1", room="Lab A")
+        self.post("/location/2", room="Lab A")
+        self.post("/location/3", room="Lab A")
+        self.post("/location/4", room="Lab A")
+        self.post("/location/5", room="Lab B")
+        self.post("/location/6", room="Lab A")
+        self.post("/borrow/3")  # L-01 Scope
+        self.post("/watch/3", action="start")
+        self.post("/favorites/2", action="save")  # A-02 Mic
+        self.post("/favorites/6", action="save")  # M-01 Camera
+
+        self.assertEqual(
+            catalog_items("?room=Lab+A&free=1&sort=category_asc"),
+            [
+                ("Audio", "A-01", "Mic"),
+                ("Audio", "A-02", "Mic"),
+                ("Media", "M-01", "Camera"),
+                ("Media", "M-02", "Tripod"),
+            ],
+        )
+        self.assertEqual(
+            catalog_items("?q=c&room=Lab+A&free=1&sort=category_asc"),
+            [
+                ("Audio", "A-01", "Mic"),
+                ("Audio", "A-02", "Mic"),
+                ("Media", "M-01", "Camera"),
+            ],
+        )
+        self.assertEqual(
+            catalog_items("?saved=1&sort=category_asc"),
+            [
+                ("Audio", "A-02", "Mic"),
+                ("Media", "M-01", "Camera"),
+            ],
+        )
+        self.assertEqual(
+            catalog_items("?watching=1&sort=category_asc"),
+            [("Lab", "L-01", "Scope")],
+        )
+        self.assertEqual(
+            catalog_items("?category=Audio&sort=category_asc"),
+            [
+                ("Audio", "A-03", "Amplifier"),
+                ("Audio", "A-01", "Mic"),
+                ("Audio", "A-02", "Mic"),
+            ],
+        )
+
+        # Clear Filters link resets category_asc back to default ordering.
+        self.assertIn(
+            'class="clear-filters" aria-label="Clear all catalog filters">Clear Filters</a>',
+            cat_html,
+        )
+        cleared_html = self.client.get("/").text
+        self.assertNotIn('value="category_asc" selected', cleared_html)
+        self.assertEqual(catalog_items(), expected_default)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")
