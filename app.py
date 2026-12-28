@@ -29,12 +29,12 @@ def db():
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 4:
+        if version > 5:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 4:
+        if version < 5:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=4;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=5;\nCOMMIT;"
             )
     return g.conn
 
@@ -198,7 +198,7 @@ def add_asset():
 def catalog():
     query = request.args.get("q", "").strip().lower()
     sql = """
-        SELECT a.*, w.member AS watching, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN watches w ON w.asset=a.id AND w.member=? LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
+        SELECT a.*, (SELECT inspected FROM inspections WHERE asset=a.id ORDER BY id DESC LIMIT 1) AS last_seen, w.member AS watching, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN watches w ON w.asset=a.id AND w.member=? LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
@@ -795,3 +795,26 @@ def clear_ready():
             [(g.user["id"], tag) for tag in tags],
         )
     return back("Available watches updated.")
+
+
+@app.post("/inspect/<int:asset>")
+def inspect_asset(asset):
+    require(staff=True)
+    observed = request.form["room"].strip()
+    if not 1 <= len(observed) <= 50:
+        return back("Enter the room where you found this item.")
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO inspections(asset,inspector,expected,observed)
+            SELECT a.id,?,loc.room,? FROM assets a
+            LEFT JOIN locations loc ON loc.asset=a.id
+            WHERE a.id=? AND NOT EXISTS(
+                SELECT 1 FROM loans WHERE asset=a.id AND returned IS NULL
+            )
+        """,
+            (g.user["id"], observed, asset),
+        )
+    return back(
+        "Inspection recorded." if result.rowcount else "Check the tag and loan status."
+    )

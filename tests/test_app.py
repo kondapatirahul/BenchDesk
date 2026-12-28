@@ -386,7 +386,7 @@ class Desk(unittest.TestCase):
         with app.app_context():
             rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
             self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
-            self.assertEqual(4, db().execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(5, db().execute("PRAGMA user_version").fetchone()[0])
 
     def test_reject_future_version(self):
         import sqlite3
@@ -528,3 +528,21 @@ class Desk(unittest.TestCase):
         self.assertNotIn(
             "Back at the desk", self.post("/watch/clear-ready", shown="1").text
         )
+
+    def inspection(self):
+        self.setup_asset()
+        self.post("/location/1", room="West")
+        return self.post("/inspect/1", room="South")
+
+    def test_inspection_snapshot(self):
+        self.assertIn("Last inspected", self.inspection().text)
+        self.post("/location/1", room="South")
+        with app.app_context():
+            row = db().execute("SELECT expected,observed FROM inspections").fetchone()
+            self.assertEqual(("West", "South"), tuple(row))
+
+    def test_inspection_policy(self):
+        self.checkout()
+        self.assertIn("loan status", self.post("/inspect/1", room="E").text)
+        self.user("dev")
+        self.assertEqual(403, self.post("/inspect/1", room="X").status_code)
