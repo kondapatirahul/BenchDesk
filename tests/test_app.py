@@ -985,6 +985,107 @@ class Desk(unittest.TestCase):
         self.assertEqual(loan_tags(nina_html), ["L-04", "L-03"])
         self.assertNotIn("alex", nina_html)
 
+    def test_copy_loan_due_date_controls(self):
+        from datetime import date, timedelta
+        from flask import render_template
+        from app import create_user
+
+        today = date.today()
+        d = lambda offset: (today + timedelta(days=offset)).isoformat()
+        due_a = d(-1)
+        due_b = d(0)
+
+        self.user(staff=True)  # alex (id=1)
+        with app.app_context():
+            create_user("nina", "test-pass-123", False)  # id=2
+        self.post("/assets", tag="OV-01", title="Past Item", category="Lab")
+        self.post("/assets", tag="TD-01", title="Today Item", category="Lab")
+
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                [
+                    (1, 1, d(-8), due_a, None),
+                    (2, 2, d(-7), due_b, None),
+                ],
+            )
+
+        html = self.client.get("/?loan_sort=due_desc").text
+        self.assertIn('<script src="/static/copy-tag.js" defer></script>', html)
+        self.assertNotIn("onclick=", html)
+        with self.client.get("/static/copy-tag.js") as script:
+            self.assertEqual(script.status_code, 200)
+            self.assertIn("copyLoanDueDate", script.text)
+
+        # Each active loan has its own Copy Due Date button with exact due date and accessible label.
+        for tag, due in (("OV-01", due_a), ("TD-01", due_b)):
+            self.assertIn(f'<time datetime="{due}">{due}</time>', html)
+            self.assertIn(
+                f'<button type="button" class="link copy-due-date" '
+                f'data-due-date="{due}" '
+                f'aria-label="Copy due date {due} for {tag}">Copy Due Date</button>',
+                html,
+            )
+        # Sorting order preserved.
+        self.assertLess(
+            html.index(f'data-due-date="{due_b}"'),
+            html.index(f'data-due-date="{due_a}"'),
+        )
+
+        # Overdue Only filter keeps only OV-01's Copy Due Date button.
+        filtered = self.client.get("/?overdue_only=1").text
+        self.assertIn(f'data-due-date="{due_a}"', filtered)
+        self.assertNotIn(f'data-due-date="{due_b}"', filtered)
+
+        # Member permissions preserved.
+        self.post("/login", name="nina", password="test-pass-123")
+        nina_html = self.client.get("/").text
+        self.assertIn(f'data-due-date="{due_b}"', nina_html)
+        self.assertNotIn(f'data-due-date="{due_a}"', nina_html)
+
+        # Control is omitted if a loan has no due date.
+        with app.test_request_context("/"):
+            from flask import g, session
+
+            g.user = {"id": 2, "name": "nina", "staff": 0}
+            session["csrf"] = "test-token"
+            no_due_html = render_template(
+                "home.html",
+                ready=[],
+                categories=[],
+                loans=[
+                    {
+                        "id": 99,
+                        "borrower": 2,
+                        "title": "No Due",
+                        "tag": "ND-01",
+                        "due": "",
+                        "status": "On schedule",
+                        "renewed": None,
+                        "batch": None,
+                    }
+                ],
+                shown_loans=[
+                    {
+                        "id": 99,
+                        "borrower": 2,
+                        "title": "No Due",
+                        "tag": "ND-01",
+                        "due": "",
+                        "status": "On schedule",
+                        "renewed": None,
+                        "batch": None,
+                    }
+                ],
+                overdue_only=False,
+                due_today=False,
+                loan_sort="",
+                reset_loans_url="/",
+                assets=[],
+            )
+        self.assertNotIn("copy-due-date", no_due_html)
+        self.assertNotIn("Copy Due Date", no_due_html)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")

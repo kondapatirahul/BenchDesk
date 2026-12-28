@@ -77,6 +77,15 @@
     });
   }
 
+  function copyLoanDueDate(button, clipboard) {
+    return copyValue(button, clipboard, {
+      attribute: "data-due-date",
+      missingMessage: "Due date unavailable. Copy manually.",
+      errorMessage: "Copy failed. Copy the due date manually.",
+      successMessage: (due) => `Copied ${due}`,
+    });
+  }
+
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
     document.addEventListener("click", (event) => {
       const target = event.target;
@@ -89,6 +98,11 @@
       const locationButton = target.closest("button.copy-location");
       if (locationButton) {
         copyEquipmentLocation(locationButton);
+        return;
+      }
+      const dueDateButton = target.closest("button.copy-due-date");
+      if (dueDateButton) {
+        copyLoanDueDate(dueDateButton);
       }
     });
   }
@@ -97,6 +111,7 @@
     module.exports = {
       copyEquipmentTag,
       copyEquipmentLocation,
+      copyLoanDueDate,
       showFeedback,
       SUCCESS_MS,
       ERROR_MS,
