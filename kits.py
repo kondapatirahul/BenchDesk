@@ -129,6 +129,18 @@ def renew_batch(conn, batch):
     return True
 
 
+def circulation(conn):
+    return conn.execute("""
+        SELECT k.name,CASE WHEN k.archived THEN 'Archived' ELSE 'Active' END AS status,
+               COUNT(DISTINCT b.id) AS batches,COUNT(DISTINCT b.member) AS borrowers,
+               COUNT(l.id) AS issued,COUNT(l.id)-COUNT(l.returned) AS outstanding,
+               COUNT(DISTINCT CASE WHEN l.returned IS NULL THEN b.id END) AS open_batches
+        FROM kits k LEFT JOIN kit_batches b ON b.kit=k.id
+        LEFT JOIN kit_loans kl ON kl.batch=b.id LEFT JOIN loans l ON l.id=kl.loan
+        GROUP BY k.id ORDER BY batches DESC,k.name
+    """)
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
@@ -294,3 +306,36 @@ def install(app, db, require, spreadsheet_cell):
             WHERE k.archived=1 GROUP BY k.id ORDER BY k.name
         """)
         return render_template("archived.html", rows=rows)
+
+    @app.get("/kits/usage")
+    def kit_usage():
+        require(staff=True)
+        return render_template("kit_usage.html", rows=circulation(db()))
+
+    @app.get("/kits/usage.csv")
+    def kit_export():
+        import csv
+        import io
+        from flask import Response
+
+        require(staff=True)
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(
+            [
+                "Kit",
+                "Status",
+                "Checkouts",
+                "Borrowers",
+                "Issued pieces",
+                "Outstanding pieces",
+                "Open checkouts",
+            ]
+        )
+        for row in circulation(db()):
+            writer.writerow([spreadsheet_cell(cell) for cell in row])
+        return Response(
+            buffer.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=kit-usage.csv"},
+        )

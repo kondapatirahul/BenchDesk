@@ -191,3 +191,23 @@ class Kits(unittest.TestCase):
         self.post("/kits/1/status", action="restore", revision="2")
         self.assertIn("Kit changed", self.post("/kits/1/borrow", revision="1").text)
         self.assertIn("Kit checked out", self.post("/kits/1/borrow", revision="3").text)
+
+    def test_usage(self):
+        self.borrow()
+        self.login(1)
+        self.post("/receive/1")
+        page = self.client.get("/kits/usage").text
+        self.assertIn("Checkouts · 1", page)
+        self.assertIn("Outstanding pieces · 1 of 2", page)
+        self.assertIn(
+            "Studio,Active,1,1,2,1,1", self.client.get("/kits/usage.csv").text
+        )
+
+    def test_usage_protection(self):
+        self.post("/kits", name="=Demo", tags="CAM,MIC")
+        self.assertIn(
+            "'=Demo,Active,0,0,0,0,0", self.client.get("/kits/usage.csv").text
+        )
+        self.login(2)
+        for url in ["/kits/usage", "/kits/usage.csv"]:
+            self.assertEqual(403, self.client.get(url).status_code)
