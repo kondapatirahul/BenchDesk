@@ -818,3 +818,58 @@ def inspect_asset(asset):
     return back(
         "Inspection recorded." if result.rowcount else "Check the tag and loan status."
     )
+
+
+def inspection_rows():
+    return db().execute("""
+        SELECT a.tag,a.title,i.expected,i.observed,i.inspected,u.name,
+          CASE WHEN l.id IS NOT NULL THEN 'On loan'
+               WHEN i.id IS NULL THEN 'Unchecked'
+               WHEN i.expected IS NULL THEN 'Unassigned at check'
+               WHEN i.expected=i.observed COLLATE NOCASE THEN 'Matched'
+               ELSE 'Mismatch' END AS outcome
+        FROM assets a
+        LEFT JOIN inspections i ON i.id=(
+            SELECT id FROM inspections WHERE asset=a.id ORDER BY id DESC LIMIT 1
+        )
+        LEFT JOIN users u ON i.inspector=u.id
+        LEFT JOIN loans l ON l.asset=a.id AND l.returned IS NULL
+        ORDER BY a.tag
+    """)
+
+
+@app.get("/inspections")
+def inspections():
+    require(staff=True)
+    flagged = request.args.get("flagged") == "1"
+    rows = [
+        r
+        for r in inspection_rows()
+        if not flagged or r["outcome"] not in ("Matched", "On loan")
+    ]
+    return render_template("inspections.html", rows=rows, flagged=flagged)
+
+
+@app.get("/inspections.csv")
+def inspection_export():
+    require(staff=True)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "Tag",
+            "Equipment",
+            "Expected",
+            "Observed",
+            "Inspected UTC",
+            "Inspector",
+            "Outcome",
+        ]
+    )
+    for row in inspection_rows():
+        writer.writerow([spreadsheet_cell(value) for value in row])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=inspections.csv"},
+    )
