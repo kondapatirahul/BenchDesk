@@ -202,3 +202,27 @@ class Desk(unittest.TestCase):
         self.user("anu")
         self.assertNotIn("CAM-01", self.client.get("/?saved=1").text)
         self.assertEqual(404, self.post("/favorites/999", action="save").status_code)
+
+    def test_extension(self):
+        self.checkout()
+        self.assertIn("Renewed for", self.post("/renew/1").text)
+        self.assertIn("unavailable", self.post("/renew/1").text)
+        with app.app_context():
+            self.assertEqual(
+                7,
+                db()
+                .execute(
+                    "SELECT julianday(due)-julianday(original_due) FROM loans JOIN extensions ON id=loan"
+                )
+                .fetchone()[0],
+            )
+
+    def test_renewal_guards(self):
+        self.checkout()
+        with app.app_context(), db():
+            db().execute("UPDATE loans SET issued='2020-01-01', due='2020-01-08'")
+        self.assertIn("unavailable", self.post("/renew/1").text)
+        self.post("/receive/1")
+        self.post("/borrow/1")
+        self.user("tara")
+        self.assertIn("unavailable", self.post("/renew/2").text)
