@@ -311,3 +311,31 @@ def install(app, db, require, spreadsheet_cell):
     def kit_usage():
         require(staff=True)
         return render_template("kit_usage.html", rows=circulation(db()))
+
+    @app.get("/kits/usage.csv")
+    def kit_export():
+        import csv
+        import io
+        from flask import Response
+
+        require(staff=True)
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(
+            [
+                "Kit",
+                "Status",
+                "Checkouts",
+                "Borrowers",
+                "Issued pieces",
+                "Outstanding pieces",
+                "Open checkouts",
+            ]
+        )
+        for row in circulation(db()):
+            writer.writerow([spreadsheet_cell(cell) for cell in row])
+        return Response(
+            buffer.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=kit-usage.csv"},
+        )
