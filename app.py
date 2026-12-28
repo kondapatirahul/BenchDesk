@@ -727,3 +727,32 @@ def repeated_faults():
         GROUP BY a.id HAVING COUNT(*)>=2
         ORDER BY reports DESC,a.tag LIMIT 10
     """).fetchall()
+
+
+@app.post("/watch/<int:asset>")
+def watch(asset):
+    require()
+    action = request.form["action"]
+    member = g.user["id"]
+    with db():
+        if action == "stop":
+            db().execute(
+                "DELETE FROM watches WHERE member=? AND asset=?", (member, asset)
+            )
+            return back("Watch removed.")
+        if action != "start":
+            abort(400)
+        result = db().execute(
+            """
+            INSERT OR IGNORE INTO watches(member,asset)
+            SELECT ?,a.id FROM assets a WHERE a.id=? AND
+            (EXISTS(SELECT 1 FROM loans WHERE asset=a.id AND returned IS NULL)
+             OR EXISTS(SELECT 1 FROM repairs WHERE asset=a.id))
+        """,
+            (member, asset),
+        )
+    return back(
+        "Watching equipment."
+        if result.rowcount
+        else "Already watched or currently available."
+    )
