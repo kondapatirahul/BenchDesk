@@ -72,3 +72,21 @@ def install(app, db, require, spreadsheet_cell):
         except sqlite3.IntegrityError:
             return notice("That kit name is in use.")
         return notice("Kit created.")
+
+    @app.post("/kits/<int:kit>/edit")
+    def edit_kit(kit):
+        require(staff=True)
+        try:
+            with db() as conn:
+                replace_parts(
+                    conn,
+                    kit,
+                    revision(),
+                    request.form["name"].strip(),
+                    request.form["tags"],
+                )
+        except ValueError as error:
+            return notice(str(error))
+        except sqlite3.IntegrityError:
+            return notice("That kit name is in use.")
+        return notice("Kit updated.")
