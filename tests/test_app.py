@@ -257,3 +257,20 @@ class Desk(unittest.TestCase):
         self.setup_asset()
         self.user("mia")
         self.assertEqual(403, self.post("/location/1", room="Hall").status_code)
+
+    def test_repair_archive(self):
+        self.setup_asset()
+        for note in ["Lens", "Battery"]:
+            self.post("/repair/1", reason=note)
+            self.post("/restore/1")
+        self.assertEqual(
+            2, self.client.get("/repairs?tag=cam-01").text.count("Closed ")
+        )
+        self.assertNotIn("Battery", self.client.get("/repairs?tag=OTHER").text)
+
+    def test_repair_visibility(self):
+        self.setup_asset()
+        self.post("/repair/1", reason="<em>note</em>")
+        self.assertIn("&lt;em&gt;", self.client.get("/repairs").text)
+        self.user("kim")
+        self.assertEqual(403, self.client.get("/repairs").status_code)
