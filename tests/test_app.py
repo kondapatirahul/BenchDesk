@@ -1648,6 +1648,132 @@ class Desk(unittest.TestCase):
         self.assertEqual(403, self.client.get("/repairs?q=lens").status_code)
         self.assertEqual(403, self.client.get("/repairs.csv?q=lens").status_code)
 
+    def test_repair_date_filter(self):
+        import csv
+        import io
+        import re
+
+        def repair_notes(html):
+            return re.findall(r"<p>([^<]+)</p>\s*Opened", html)
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(
+            403, self.client.get("/repairs?from_date=2026-01-01").status_code
+        )
+        self.assertEqual(
+            403, self.client.get("/repairs.csv?from_date=2026-01-01").status_code
+        )
+
+        self.user(staff=True)
+        self.post("/assets", tag="CAM-01", title="Camera", category="Media")
+        self.post("/assets", tag="MIC-01", title="Microphone", category="Audio")
+
+        # Insert rows spanning boundary timestamps and a NULL opened legacy row.
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO repair_log(asset,note,opened,closed) VALUES(?,?,?,?)",
+                [
+                    (1, "Legacy undated", None, "2026-01-02 08:00:00"),
+                    (1, "Early lens", "2026-01-05 23:59:59", "2026-01-06 09:00:00"),
+                    (1, "Start day lens", "2026-01-10 00:00:00", "2026-01-11 09:00:00"),
+                    (2, "End day buzz", "2026-01-10 23:59:59", "2026-01-12 09:00:00"),
+                    (2, "Later cable", "2026-01-15 12:30:00", None),
+                ],
+            )
+
+        # From Date only (inclusive, excludes NULL opened and earlier date).
+        from_html = self.client.get("/repairs?from_date=2026-01-10").text
+        self.assertEqual(
+            repair_notes(from_html),
+            ["Later cable", "End day buzz", "Start day lens"],
+        )
+        self.assertIn('name="from_date" value="2026-01-10"', from_html)
+
+        # To Date only (inclusive through 23:59:59, excludes NULL opened and later date).
+        to_html = self.client.get("/repairs?to_date=2026-01-10").text
+        self.assertEqual(
+            repair_notes(to_html),
+            ["End day buzz", "Start day lens", "Early lens"],
+        )
+        self.assertIn('name="to_date" value="2026-01-10"', to_html)
+
+        # Combined inclusive single-day range catches both 00:00:00 and 23:59:59.
+        range_html = self.client.get(
+            "/repairs?from_date=2026-01-10&to_date=2026-01-10"
+        ).text
+        self.assertEqual(repair_notes(range_html), ["End day buzz", "Start day lens"])
+
+        # Combine dates with tag and reason filters, and confirm CSV link & output match.
+        combo_html = self.client.get(
+            "/repairs?tag=cam-01&q=lens&from_date=2026-01-10&to_date=2026-01-10"
+        ).text
+        self.assertEqual(repair_notes(combo_html), ["Start day lens"])
+        self.assertIn(
+            'href="/repairs.csv?tag=cam-01&amp;q=lens&amp;from_date=2026-01-10&amp;to_date=2026-01-10" download',
+            combo_html,
+        )
+        csv_rows = list(
+            csv.reader(
+                io.StringIO(
+                    self.client.get(
+                        "/repairs.csv?tag=cam-01&q=lens&from_date=2026-01-10&to_date=2026-01-10"
+                    ).text
+                )
+            )
+        )
+        self.assertEqual(len(csv_rows), 2)
+        self.assertEqual(csv_rows[1][0], "CAM-01")
+        self.assertEqual(csv_rows[1][2], "Start day lens")
+
+        # Reason + date combination without tag.
+        q_date_html = self.client.get(
+            "/repairs?q=buzz&from_date=2026-01-10&to_date=2026-01-15"
+        ).text
+        self.assertEqual(repair_notes(q_date_html), ["End day buzz"])
+
+        # Invalid dates show notice without crashing; valid partner date still applies.
+        bad_html = self.client.get(
+            "/repairs?from_date=2026-02-30&to_date=2026-01-10"
+        ).text
+        self.assertIn("Invalid date ignored", bad_html)
+        self.assertEqual(
+            repair_notes(bad_html),
+            ["End day buzz", "Start day lens", "Early lens"],
+        )
+        self.assertIn('name="from_date" value=""', bad_html)
+        self.assertIn('name="to_date" value="2026-01-10"', bad_html)
+
+        # Useful empty states for no matches.
+        self.assertIn(
+            "No repair records in the selected date range.",
+            self.client.get("/repairs?from_date=2026-02-01&to_date=2026-02-05").text,
+        )
+        self.assertIn(
+            'No repair records for "CAM-01" matching "buzz" in the selected date range.',
+            self.client.get(
+                "/repairs?tag=CAM-01&q=buzz&from_date=2026-01-10&to_date=2026-01-10"
+            ).text,
+        )
+
+        # Clear Filters resets all repair filters including dates (restoring legacy row).
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear repair history filters">Clear Filters</a>',
+            combo_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/repairs")
+        self.assertEqual(len(repair_notes(self.client.get(match.group(1)).text)), 5)
+
+        # Non-staff member remains forbidden on both HTML and CSV routes.
+        self.user("kim")
+        self.assertEqual(
+            403, self.client.get("/repairs?from_date=2026-01-01").status_code
+        )
+        self.assertEqual(
+            403, self.client.get("/repairs.csv?from_date=2026-01-01").status_code
+        )
+
     def test_usage_counts(self):
         self.checkout()
         self.post("/receive/1")

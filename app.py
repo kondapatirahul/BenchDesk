@@ -533,7 +533,7 @@ def location(asset):
     return back("Location updated.")
 
 
-def repair_rows(tag, q="", limit=None):
+def repair_rows(tag, q="", from_date=None, to_date=None, limit=None):
     query = q.strip().casefold()
     sql = """
         SELECT h.*,a.tag,a.title FROM repair_log h JOIN assets a ON a.id=h.asset
@@ -543,6 +543,12 @@ def repair_rows(tag, q="", limit=None):
     if query:
         sql += " AND instr(unicode_casefold(h.note),?)"
         args.append(query)
+    if from_date:
+        sql += " AND date(h.opened)>=?"
+        args.append(from_date)
+    if to_date:
+        sql += " AND date(h.opened)<=?"
+        args.append(to_date)
     sql += " ORDER BY h.id DESC"
     if limit is not None:
         sql += " LIMIT ?"
@@ -550,23 +556,42 @@ def repair_rows(tag, q="", limit=None):
     return db().execute(sql, args)
 
 
+def repair_filters():
+    tag = request.args.get("tag", "").strip()
+    q = request.args.get("q", "").strip()
+    from_date, bad_from = parse_history_date(request.args.get("from_date", ""))
+    to_date, bad_to = parse_history_date(request.args.get("to_date", ""))
+    date_error = (
+        "Invalid date ignored. Enter dates in YYYY-MM-DD format."
+        if bad_from or bad_to
+        else None
+    )
+    return tag, q, from_date, to_date, date_error
+
+
 @app.get("/repairs")
 def repairs():
     require(staff=True)
-    tag = request.args.get("tag", "").strip()
-    q = request.args.get("q", "").strip()
-    return render_template("repairs.html", rows=repair_rows(tag, q, 100), tag=tag, q=q)
+    tag, q, from_date, to_date, date_error = repair_filters()
+    return render_template(
+        "repairs.html",
+        rows=repair_rows(tag, q, from_date, to_date, 100),
+        tag=tag,
+        q=q,
+        from_date=from_date or "",
+        to_date=to_date or "",
+        date_error=date_error,
+    )
 
 
 @app.get("/repairs.csv")
 def repairs_export():
     require(staff=True)
-    tag = request.args.get("tag", "").strip()
-    q = request.args.get("q", "").strip()
+    tag, q, from_date, to_date, _ = repair_filters()
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"])
-    for row in repair_rows(tag, q):
+    for row in repair_rows(tag, q, from_date, to_date):
         status = "Closed" if row["closed"] else "In progress"
         writer.writerow(
             [
