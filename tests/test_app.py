@@ -111,3 +111,18 @@ class Desk(unittest.TestCase):
     def test_available(self):
         self.checkout()
         self.assertIn(b"No equipment", self.client.get("/?free=1").data)
+
+    def test_repairs(self):
+        self.setup_asset()
+        self.post("/repair/1", reason="Broken lens")
+        self.assertIn(b"unavailable", self.post("/borrow/1").data)
+        self.assertIn(b"No equipment", self.client.get("/?free=1").data)
+        self.post("/restore/1")
+        self.assertIn(b"Checked out", self.post("/borrow/1").data)
+        self.assertIn(b"Cannot place", self.post("/repair/1", reason="Lens").data)
+
+    def test_private_note(self):
+        self.setup_asset()
+        self.post("/repair/1", reason="Broken lens")
+        self.assertNotIn(b"Broken lens", self.user("rohan").data)
+        self.assertEqual(self.post("/restore/1").status_code, 403)
