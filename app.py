@@ -41,3 +41,8 @@ def close(error):
 @app.get("/health")
 def health():
     return {"ready": db().execute("SELECT 1").fetchone()[0] == 1}
+
+
+@app.get("/")
+def index():
+    return render_template("home.html")
