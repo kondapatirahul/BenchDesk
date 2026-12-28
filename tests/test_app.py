@@ -511,3 +511,20 @@ class Desk(unittest.TestCase):
         self.user("lee")
         self.assertIn("No equipment", self.client.get("/?watching=1").text)
         self.assertEqual(400, self.post("/watch/1", action="other").status_code)
+
+    def test_watch_return(self):
+        self.checkout()
+        self.post("/watch/1", action="start")
+        self.assertIn("Back at the desk", self.post("/receive/1").text)
+        self.assertNotIn("Back at the desk", self.post("/borrow/1").text)
+        self.post("/watch/clear-ready", shown="1")
+        self.assertIn("Back at the desk", self.post("/receive/2").text)
+
+    def test_watch_repair(self):
+        self.setup_asset()
+        self.post("/repair/1", reason="repair")
+        self.post("/watch/1", action="start")
+        self.assertIn("Back at the desk", self.post("/restore/1").text)
+        self.assertNotIn(
+            "Back at the desk", self.post("/watch/clear-ready", shown="1").text
+        )
