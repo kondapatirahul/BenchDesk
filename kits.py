@@ -252,3 +252,15 @@ def install(app, db, require, spreadsheet_cell):
             done = receive_kit(conn, batch, request.form["tags"])
         flash("Kit received." if done else "Enter each outstanding tag exactly once.")
         return redirect(f"/kits/receipts/{batch}", code=303)
+
+    @app.post("/kits/receipts/<int:batch>/renew")
+    def extend_kit(batch):
+        require()
+        with db() as conn:
+            done = renew_batch(conn, batch)
+        flash(
+            "Kit extended by seven days."
+            if done
+            else "One or more pieces cannot be renewed."
+        )
+        return redirect(f"/kits/receipts/{batch}", code=303)
