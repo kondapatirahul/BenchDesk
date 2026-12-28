@@ -29,12 +29,12 @@ def db():
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 6:
+        if version > 7:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 6:
+        if version < 7:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=6;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=7;\nCOMMIT;"
             )
     return g.conn
 

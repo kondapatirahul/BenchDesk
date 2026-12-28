@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 import sqlite3
 from flask import g, request, render_template, flash, redirect, abort
 
@@ -41,6 +42,35 @@ def replace_parts(conn, kit, version, name, tags):
         raise ValueError("Kit changed. Refresh and try again.")
     conn.execute("DELETE FROM kit_items WHERE kit=?", (kit,))
     conn.executemany("INSERT INTO kit_items VALUES(?,?)", [(kit, a) for a in assets])
+
+
+def checkout(conn, kit, version, member):
+    today = date.today()
+    due = (today + timedelta(days=7)).isoformat()
+    batch = conn.execute(
+        """
+        INSERT INTO kit_batches(kit,label,member,issued)
+        SELECT id,name,?,? FROM kits WHERE id=? AND revision=? AND archived=0
+    """,
+        (member, today.isoformat(), kit, version),
+    )
+    if not batch.rowcount:
+        raise ValueError("Kit changed. Review its contents.")
+    assets = conn.execute(
+        "SELECT asset FROM kit_items WHERE kit=? ORDER BY asset", (kit,)
+    ).fetchall()
+    if len(assets) not in (2, 3):
+        raise ValueError("Incomplete kit.")
+    for row in assets:
+        loan = conn.execute(
+            "INSERT INTO loans(asset,borrower,issued,due) VALUES(?,?,?,?)",
+            (row["asset"], member, today.isoformat(), due),
+        )
+        conn.execute(
+            "INSERT INTO kit_loans(loan,batch) VALUES(?,?)",
+            (loan.lastrowid, batch.lastrowid),
+        )
+    return batch.lastrowid
 
 
 def install(app, db, require, spreadsheet_cell):
@@ -109,3 +139,19 @@ def install(app, db, require, spreadsheet_cell):
         except sqlite3.IntegrityError:
             return notice("That kit name is in use.")
         return notice("Kit updated.")
+
+    @app.post("/kits/<int:kit>/borrow")
+    def borrow_kit(kit):
+        require()
+        try:
+            with db() as conn:
+                batch = checkout(conn, kit, revision(), g.user["id"])
+        except ValueError as error:
+            return notice(str(error))
+        except sqlite3.IntegrityError as error:
+            reason = {
+                "capacity": "Not enough borrowing slots.",
+                "overdue": "Return overdue items first.",
+            }
+            return notice(reason.get(str(error), "One or more items are unavailable."))
+        return notice(f"Kit checked out. Receipt #{batch}.")

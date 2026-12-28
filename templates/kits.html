@@ -20,6 +20,11 @@
 {% set kit=items[0] %}
 <article><small>{{ items|length }} PIECES</small><h2>{{ name }}</h2>
 <ul>{% for part in items %}<li>{{ part.tag }} · {{ part.title }} · {{ part.state }}</li>{% endfor %}</ul>
+{% if items|rejectattr("state","equalto","Available")|list|length==0 %}
+<form method="post" action="/kits/{{ kit.id }}/borrow">{{ csrf() }}
+<input type="hidden" name="revision" value="{{ kit.revision }}">
+<button>Borrow kit · 7 days</button></form>
+{% else %}<span class="badge">Kit unavailable</span>{% endif %}
 {% if g.user.staff %}
 <details><summary>Edit kit</summary><form method="post" action="/kits/{{ kit.id }}/edit">{{ csrf() }}
 <input type="hidden" name="revision" value="{{ kit.revision }}">

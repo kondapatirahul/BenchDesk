@@ -84,3 +84,30 @@ class Kits(unittest.TestCase):
         self.post("/restore/1")
         self.post("/borrow/2")
         self.assertIn("No kits", self.client.get("/kits?ready=1").text)
+
+    def borrow(self):
+        self.create()
+        self.login(2)
+        return self.post("/kits/1/borrow", revision="1")
+
+    def test_checkout(self):
+        self.assertIn("Kit checked out", self.borrow().text)
+        self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM kit_loans"))
+        self.assertIn("unavailable", self.post("/kits/1/borrow", revision="1").text)
+        self.assertEqual(1, self.scalar("SELECT COUNT(*) FROM kit_batches"))
+
+    def test_second_item_failure(self):
+        self.create()
+        self.post("/repair/2", reason="Cable")
+        self.login(2)
+        self.post("/kits/1/borrow", revision="1")
+        self.assertEqual(0, self.scalar("SELECT COUNT(*) FROM loans"))
+        self.assertEqual(0, self.scalar("SELECT COUNT(*) FROM kit_batches"))
+
+    def test_partial_capacity(self):
+        self.create()
+        self.login(2)
+        self.post("/borrow/3")
+        self.post("/borrow/4")
+        self.assertIn("slots", self.post("/kits/1/borrow", revision="1").text)
+        self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM loans"))
