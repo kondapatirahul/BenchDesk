@@ -77,6 +77,7 @@
 </select></label>
 <label><input type="checkbox" name="free" value="1" {% if request.args.get('free')=='1' %}checked{% endif %}> Available only</label>
 <label><input type="checkbox" name="saved" value="1" {% if request.args.get('saved')=='1' %}checked{% endif %}> Saved only</label>
+<label>Room<input name="room" value="{{ request.args.get('room','') }}" placeholder="Lab A"></label>
 <button>Search</button><a href="/">Clear</a>
 </form>
 <!-- filters -->
@@ -84,6 +85,7 @@
 {% for item in assets %}
 <article><small>{{ item.category }} / {{ item.tag }}</small>
 <h3>{{ item.title }}</h3>
+{% if item.room %}<p>{{ item.room }}{% if item.shelf %} · {{ item.shelf }}{% endif %}</p>{% endif %}
 {% if item.reason %}<span class="badge">Under repair</span>
 {% if g.user.staff %}<p>{{ item.reason }}</p>
 <form method="post" action="/restore/{{ item.id }}">{{ token() }}<button>Clear hold</button></form>{% endif %}
@@ -97,6 +99,11 @@
 {% endif %}
 <form method="post" action="/favorites/{{ item.id }}">{{ token() }}
 <button class="link" name="action" value="{{ 'remove' if item.saved else 'save' }}">{{ '★ Unsave' if item.saved else '☆ Save' }}</button></form>
+{% if g.user.staff %}
+<details><summary>Set location</summary><form action="/location/{{ item.id }}" method="post">{{ token() }}
+<label>Room<input required maxlength="50" name="room" value="{{ item.room or '' }}"></label>
+<label>Shelf<input maxlength="30" name="shelf" value="{{ item.shelf or '' }}"></label>
+<button>Save location</button></form></details>{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}

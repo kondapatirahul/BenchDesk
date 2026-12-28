@@ -180,13 +180,17 @@ def add_asset():
 def catalog():
     query = request.args.get("q", "").strip().lower()
     sql = """
-        SELECT a.*, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
+        SELECT a.*, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
     args = [g.user["id"], query, query]
     if request.args.get("saved") == "1":
         sql += " AND f.member IS NOT NULL"
+    room = request.args.get("room", "").strip()
+    if room:
+        sql += " AND loc.room=? COLLATE NOCASE"
+        args.append(room)
     category = request.args.get("category")
     if category:
         sql += " AND a.category=?"
@@ -406,3 +410,23 @@ def renew(loan):
     return back(
         "Renewed for seven days." if result.rowcount else "Renewal unavailable."
     )
+
+
+@app.post("/location/<int:asset>")
+def location(asset):
+    require(staff=True)
+    room = request.form["room"].strip()
+    shelf = request.form.get("shelf", "").strip()
+    if not room or len(room) > 50 or len(shelf) > 30:
+        return back("Check room and shelf lengths.")
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO locations(asset,room,shelf) SELECT id,?,? FROM assets WHERE id=?
+            ON CONFLICT(asset) DO UPDATE SET room=excluded.room,shelf=excluded.shelf
+        """,
+            (room, shelf, asset),
+        )
+        if not result.rowcount:
+            abort(404)
+    return back("Location updated.")
