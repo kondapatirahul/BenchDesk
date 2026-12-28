@@ -456,3 +456,19 @@ def inventory_summary():
         LEFT JOIN repairs r ON r.asset=a.id
         GROUP BY a.category ORDER BY a.category
     """).fetchall()
+
+
+def usage_since(start):
+    return (
+        db()
+        .execute(
+            """
+        SELECT a.tag,a.title,COUNT(*) AS uses,COUNT(DISTINCT l.borrower) AS members
+        FROM loans l JOIN assets a ON a.id=l.asset
+        WHERE l.issued BETWEEN ? AND ?
+        GROUP BY a.id ORDER BY uses DESC,a.tag LIMIT 10
+    """,
+            (start.isoformat(), date.today().isoformat()),
+        )
+        .fetchall()
+    )
