@@ -44,3 +44,13 @@ CREATE TABLE IF NOT EXISTS favorites (
  asset INTEGER NOT NULL REFERENCES assets(id),
  PRIMARY KEY(member,asset)
 );
+
+CREATE TABLE IF NOT EXISTS extensions (
+ loan INTEGER PRIMARY KEY REFERENCES loans(id),
+ original_due TEXT NOT NULL,
+ renewed TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS extend_once AFTER INSERT ON extensions
+BEGIN
+ UPDATE loans SET due=date(NEW.original_due,'+7 days') WHERE id=NEW.loan;
+END;

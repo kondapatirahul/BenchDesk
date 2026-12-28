@@ -224,7 +224,7 @@ def active():
         db()
         .execute(
             """
-        SELECT l.*,a.title,a.tag,u.name FROM loans l
+        SELECT l.*,e.renewed,a.title,a.tag,u.name FROM loans l LEFT JOIN extensions e ON e.loan=l.id
         JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
         WHERE l.returned IS NULL AND (l.borrower=? OR ?=1)
         ORDER BY l.due,l.id
