@@ -142,3 +142,17 @@ CREATE TABLE IF NOT EXISTS kit_items (
  PRIMARY KEY(kit,asset)
 );
 CREATE INDEX IF NOT EXISTS kits_by_asset ON kit_items(asset);
+
+CREATE TABLE IF NOT EXISTS kit_batches (
+ id INTEGER PRIMARY KEY,
+ kit INTEGER NOT NULL REFERENCES kits(id),
+ label TEXT NOT NULL,
+ member INTEGER NOT NULL REFERENCES users(id),
+ issued TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS member_batches ON kit_batches(member,id);
+CREATE TABLE IF NOT EXISTS kit_loans (
+ loan INTEGER PRIMARY KEY REFERENCES loans(id),
+ batch INTEGER NOT NULL REFERENCES kit_batches(id)
+);
+CREATE INDEX IF NOT EXISTS batch_contents ON kit_loans(batch);
