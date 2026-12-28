@@ -94,6 +94,7 @@
 {% for row in categories %}<option {% if request.args.get('category')==row.category %}selected{% endif %}>{{ row.category }}</option>{% endfor %}
 </select></label>
 <label><input type="checkbox" name="free" value="1" {% if request.args.get('free')=='1' %}checked{% endif %}> Available only</label>
+<label><input type="checkbox" name="on_loan" value="1" {% if request.args.get('on_loan')=='1' %}checked{% endif %}> On Loan</label>
 <label><input type="checkbox" name="saved" value="1" {% if request.args.get('saved')=='1' %}checked{% endif %}> Saved only</label>
 <label>Room<input name="room" value="{{ request.args.get('room','') }}" placeholder="Lab A"></label>
 <label><input type="checkbox" name="watching" value="1" {% if request.args.get('watching')=='1' %}checked{% endif %}> Watching</label>

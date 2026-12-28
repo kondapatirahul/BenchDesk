@@ -479,6 +479,115 @@ class Desk(unittest.TestCase):
         self.assertNotIn('value="category_asc" selected', cleared_html)
         self.assertEqual(catalog_items(), expected_default)
 
+    def test_catalog_on_loan_filter(self):
+        import re
+
+        def catalog_items(query=""):
+            html = self.client.get("/" + query).text
+            return re.findall(
+                r"<small>([^<]+) / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
+            )
+
+        self.user(staff=True)
+        self.post("/assets", tag="M-01", title="Meter", category="Lab")
+        self.post("/assets", tag="S-01", title="Scope", category="Lab")
+        self.post("/assets", tag="T-01", title="Tripod", category="Media")
+        self.post("/assets", tag="R-01", title="Rig", category="Media")
+        self.post("/assets", tag="C-01", title="Cable", category="Media")
+        self.post("/location/1", room="Lab A")
+        self.post("/location/2", room="Lab A")
+        self.post("/location/3", room="Lab B")
+        self.post("/location/4", room="Lab A")
+
+        # Borrow & return Meter twice so multiple historical loan records exist, then borrow again.
+        self.post("/borrow/1")
+        self.post("/receive/1")
+        self.post("/borrow/1")
+        self.post("/receive/2")
+        self.post("/borrow/1")  # active loan 3 on M-01 Meter
+
+        # Borrow & return Scope (returned loan should NOT show as on loan).
+        self.post("/borrow/2")
+        self.post("/receive/4")
+
+        # Active loan on Tripod.
+        self.post("/borrow/3")
+
+        # Repair hold on Rig (should NOT show as on loan).
+        self.post("/repair/4", reason="Broken clamp")
+
+        # Simulate a cancelled/removed loan record on Cable (no unreturned row remains).
+        self.post("/borrow/5")
+        with app.app_context(), db():
+            db().execute("DELETE FROM loans WHERE asset=5")
+
+        on_loan_html = self.client.get("/?on_loan=1").text
+        self.assertRegex(
+            on_loan_html,
+            r'<input type="checkbox" name="on_loan" value="1"\s*checked\s*>',
+        )
+        # Only Meter (once, despite 3 loan rows) and Tripod appear.
+        self.assertEqual(
+            catalog_items("?on_loan=1"),
+            [
+                ("Lab", "M-01", "Meter"),
+                ("Media", "T-01", "Tripod"),
+            ],
+        )
+
+        # Sorting works with on_loan=1.
+        self.assertEqual(
+            catalog_items("?on_loan=1&sort=title_desc"),
+            [
+                ("Media", "T-01", "Tripod"),
+                ("Lab", "M-01", "Meter"),
+            ],
+        )
+        self.assertEqual(
+            catalog_items("?on_loan=1&sort=category_asc"),
+            [
+                ("Lab", "M-01", "Meter"),
+                ("Media", "T-01", "Tripod"),
+            ],
+        )
+
+        # Combine with q, category, room, saved, watching, and mutually exclusive free=1.
+        self.post("/favorites/1", action="save")
+        self.post("/watch/1", action="start")
+        self.assertEqual(
+            catalog_items("?on_loan=1&q=met&category=Lab&room=Lab+A&saved=1&watching=1"),
+            [("Lab", "M-01", "Meter")],
+        )
+        self.assertEqual(catalog_items("?on_loan=1&free=1"), [])
+
+        # Clear Filters resets on_loan=1 back to unchecked and shows all equipment.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear all catalog filters">Clear Filters</a>',
+            on_loan_html,
+        )
+        self.assertIsNotNone(match)
+        cleared_html = self.client.get(match.group(1)).text
+        self.assertRegex(
+            cleared_html,
+            r'<input type="checkbox" name="on_loan" value="1"\s*>',
+        )
+        self.assertEqual(len(catalog_items()), 5)
+
+        # Regular member sees on-loan status without leaking borrower identity.
+        self.user("nina")
+        member_html = self.client.get("/?on_loan=1").text
+        self.assertEqual(
+            catalog_items("?on_loan=1"),
+            [
+                ("Lab", "M-01", "Meter"),
+                ("Media", "T-01", "Tripod"),
+            ],
+        )
+        self.assertNotIn("alex", member_html)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")
