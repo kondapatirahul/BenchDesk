@@ -1,0 +1,13 @@
+{% extends "desk.html" %}
+{% block title %}Kit receipt{% endblock %}
+{% block content %}
+<nav class="row"><a href="/kits">Equipment kits</a><a href="/kits/receipts">Receipts</a>
+<!-- history --></nav>
+<h2>#{{ batch.id }} · {{ batch.label }}</h2>
+<p>Borrowed by {{ batch.borrower }} on {{ batch.issued }}</p>
+{% for piece in pieces %}
+<article class="row panel"><strong>{{ piece.tag }} · {{ piece.title }}</strong>
+{% if piece.returned %}Returned {{ piece.returned }}{% else %}Due {{ piece.due }}{% endif %}</article>
+{% endfor %}
+<!-- forms -->
+{% endblock %}

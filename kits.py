@@ -73,6 +73,27 @@ def checkout(conn, kit, version, member):
     return batch.lastrowid
 
 
+def receipt_data(conn, batch):
+    header = conn.execute(
+        """
+        SELECT b.*,u.name AS borrower FROM kit_batches b JOIN users u ON b.member=u.id
+        WHERE b.id=? AND (b.member=? OR ?=1)
+    """,
+        (batch, g.user["id"], g.user["staff"]),
+    ).fetchone()
+    if not header:
+        abort(404)
+    pieces = conn.execute(
+        """
+        SELECT l.*,a.tag,a.title,e.renewed FROM kit_loans kl
+        JOIN loans l ON kl.loan=l.id JOIN assets a ON a.id=l.asset
+        LEFT JOIN extensions e ON e.loan=l.id WHERE kl.batch=? ORDER BY a.tag
+    """,
+        (batch,),
+    ).fetchall()
+    return header, pieces
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
@@ -154,4 +175,37 @@ def install(app, db, require, spreadsheet_cell):
                 "overdue": "Return overdue items first.",
             }
             return notice(reason.get(str(error), "One or more items are unavailable."))
-        return notice(f"Kit checked out. Receipt #{batch}.")
+        flash("Kit checked out.")
+        return redirect(f"/kits/receipts/{batch}", code=303)
+
+    @app.get("/kits/receipts/<int:batch>")
+    def kit_receipt(batch):
+        require()
+        header, pieces = receipt_data(db(), batch)
+        return render_template("receipt.html", batch=header, pieces=pieces)
+
+    @app.get("/kits/receipts")
+    def kit_receipts():
+        require()
+        before = request.args.get("before", "9223372036854775807")
+        if (
+            not before.isascii()
+            or not before.isdecimal()
+            or len(before) > 19
+            or int(before) > 2**63 - 1
+        ):
+            abort(400)
+        rows = (
+            db()
+            .execute(
+                """
+            SELECT b.*,u.name AS borrower,COUNT(*) AS total,COUNT(l.returned) AS received
+            FROM kit_batches b JOIN users u ON u.id=b.member JOIN kit_loans k ON k.batch=b.id
+            JOIN loans l ON l.id=k.loan WHERE b.id<? AND (b.member=? OR ?=1)
+            GROUP BY b.id ORDER BY b.id DESC LIMIT 21
+        """,
+                (int(before), g.user["id"], g.user["staff"]),
+            )
+            .fetchall()
+        )
+        return render_template("receipts.html", rows=rows[:20], more=len(rows) > 20)

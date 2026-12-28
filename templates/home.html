@@ -71,6 +71,7 @@
 {% elif loan.borrower==g.user.id and loan.status!='Overdue' %}
 <form method="post" action="/renew/{{ loan.id }}">{{ token() }}<button>Renew once · 7 days</button></form>
 {% endif %}
+{% if loan.batch %}<a href="/kits/receipts/{{ loan.batch }}">Kit receipt #{{ loan.batch }}</a>{% endif %}
 <!-- return -->
 </div>
 {% else %}<p>No active loans.</p>{% endfor %}
@@ -83,7 +84,8 @@
 {% set blocked=mine|selectattr('status','equalto','Overdue')|list|length > 0 %}
 <p class="notice">Your borrowing limit · {{ mine|length }} of 3 in use.
 {% if blocked %}Return overdue items to borrow again.{% elif mine|length>=3 %}Return an item to free a slot.{% endif %}</p>
-<nav class="panel row"><a href="/kits">Equipment kits →</a><!-- kitlinks --></nav>
+<nav class="panel row"><a href="/kits">Equipment kits →</a><a href="/kits/receipts">Kit receipts</a>
+<!-- kitlinks --></nav>
 <h2>Equipment <span>· {{ assets|length }}</span></h2>
 <form class="panel row" method="get">
 <label>Search<input name="q" placeholder="Name or tag" value="{{ request.args.get('q','') }}"></label>

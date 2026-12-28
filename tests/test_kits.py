@@ -111,3 +111,20 @@ class Kits(unittest.TestCase):
         self.post("/borrow/4")
         self.assertIn("slots", self.post("/kits/1/borrow", revision="1").text)
         self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM loans"))
+
+    def test_private_receipt(self):
+        self.borrow()
+        self.login(3)
+        self.assertEqual(404, self.client.get("/kits/receipts/1").status_code)
+        self.assertIn("No kit receipts", self.client.get("/kits/receipts").text)
+        self.login(1)
+        self.assertIn("0/2 returned", self.client.get("/kits/receipts").text)
+
+    def test_original_contents(self):
+        self.borrow()
+        self.login(1)
+        self.post("/kits/1/edit", name="Changed", tags="MIC,ST", revision="1")
+        page = self.client.get("/kits/receipts/1").text
+        self.assertIn("Studio", page)
+        self.assertIn("Camera", page)
+        self.assertNotIn("Stand", page)
