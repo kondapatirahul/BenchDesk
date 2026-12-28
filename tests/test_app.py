@@ -290,3 +290,22 @@ class Desk(unittest.TestCase):
         self.assertEqual(400, self.client.get("/usage?days=8").status_code)
         self.user("neo")
         self.assertEqual(403, self.client.get("/usage").status_code)
+
+    def test_calendar_format(self):
+        from reminders import calendar
+
+        text = calendar(
+            [dict(id=1, due="2028-02-29", title="ర" * 60 + ",;\nBEGIN:VEVENT", tag="T")]
+        )
+        self.assertIn("DTEND;VALUE=DATE:20280301", text)
+        self.assertIn(r"\,\;\nBEGIN:VEVENT", text.replace("\r\n ", ""))
+        self.assertTrue(all(len(line.encode()) <= 75 for line in text.split("\r\n")))
+
+    def test_personal_calendar(self):
+        self.checkout()
+        self.assertIn("CAM-01", self.client.get("/returns.ics").text)
+        self.user("another", staff=True)
+        self.assertNotIn("CAM-01", self.client.get("/returns.ics").text)
+        self.post("/receive/1")
+        self.post("/login", name="alex", password="test-pass-123")
+        self.assertNotIn("VEVENT", self.client.get("/returns.ics").text)
