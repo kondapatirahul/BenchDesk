@@ -285,3 +285,12 @@ def install(app, db, require, spreadsheet_cell):
         if not result.rowcount:
             return notice("Kit changed. Reload the list.")
         return notice("Kit archived." if target else "Kit restored.")
+
+    @app.get("/kits/archive")
+    def archived_kits():
+        require(staff=True)
+        rows = db().execute("""
+            SELECT k.*,count(p.asset) AS total FROM kits k JOIN kit_items p ON p.kit=k.id
+            WHERE k.archived=1 GROUP BY k.id ORDER BY k.name
+        """)
+        return render_template("archived.html", rows=rows)
