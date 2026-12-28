@@ -89,7 +89,8 @@
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
 </div>
-<nav class="panel row"><a href="/history">Return history →</a><!-- reports --></nav>
+<nav class="panel row"><a href="/history">Return history →</a>{% if g.user.staff %}<a href="/loans.csv">Export all loans ↓</a>{% endif %}
+<!-- reports --></nav>
 <!-- dashboard -->
 {% endif %}
 <!-- welcome -->

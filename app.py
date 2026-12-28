@@ -312,3 +312,52 @@ def history():
         abort(400)
     rows = completed((day.isoformat(), key))
     return render_template("history.html", rows=rows[:20], more=len(rows) > 20)
+
+
+import csv
+import io
+from flask import Response
+
+
+def spreadsheet_cell(value):
+    text = str(value) if value is not None else ""
+    if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(
+        ("\t", "\r", "\n")
+    ):
+        return "'" + text
+    return text
+
+
+def register_csv(rows):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Tag", "Equipment", "Borrower", "Issued", "Due", "Returned"])
+    for row in rows:
+        writer.writerow([spreadsheet_cell(value) for value in row])
+    return output.getvalue()
+
+
+@app.get("/loans.csv")
+def download():
+    require(staff=True)
+    rows = db().execute("""
+        SELECT a.tag,a.title,u.name,l.issued,l.due,l.returned FROM loans l
+        JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
+        ORDER BY l.id DESC
+    """)
+    return Response(
+        register_csv(rows),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=benchdesk-loans.csv"},
+    )
+
+
+@app.after_request
+def private_pages(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    )
+    return response
