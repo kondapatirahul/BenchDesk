@@ -742,7 +742,8 @@ def issues():
         scope in ("mine", "unclaimed") and not g.user["staff"]
     ):
         abort(400)
-    rows = db().execute(
+    q = request.args.get("q", "").strip()
+    sql = (
         """
         SELECT i.*,o.name AS handler,
         EXISTS(SELECT 1 FROM repairs WHERE asset=i.asset) AS held,
@@ -751,10 +752,13 @@ def issues():
         LEFT JOIN users o ON o.id=i.owner
         WHERE (i.reporter=:member OR :staff=1) AND """
         + restrictions[scope]
-        + " ORDER BY i.id DESC",
-        {"member": g.user["id"], "staff": g.user["staff"]},
     )
-    return render_template("issues.html", rows=rows)
+    params = {"member": g.user["id"], "staff": g.user["staff"]}
+    if q:
+        sql += " AND instr(unicode_casefold(i.description), :query)"
+        params["query"] = q.casefold()
+    rows = db().execute(sql + " ORDER BY i.id DESC", params)
+    return render_template("issues.html", rows=rows, q=q, scope=scope)
 
 
 def issue_notice(text):
