@@ -54,6 +54,7 @@ def health():
 def index():
     return render_template(
         "home.html",
+        ready=ready_watches(g.user["id"]) if g.user else [],
         categories=(
             db().execute("SELECT DISTINCT category FROM assets ORDER BY category")
             if g.user
@@ -755,4 +756,22 @@ def watch(asset):
         "Watching equipment."
         if result.rowcount
         else "Already watched or currently available."
+    )
+
+
+def ready_watches(member):
+    return (
+        db()
+        .execute(
+            """
+        SELECT a.id,a.title,a.tag FROM watches w
+        JOIN assets a ON a.id=w.asset
+        WHERE w.member=? AND NOT EXISTS (
+            SELECT 1 FROM loans WHERE asset=w.asset AND returned IS NULL
+        ) AND NOT EXISTS (SELECT 1 FROM repairs WHERE asset=w.asset)
+        ORDER BY w.started,a.tag
+    """,
+            (member,),
+        )
+        .fetchall()
     )
