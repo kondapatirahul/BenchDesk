@@ -383,3 +383,22 @@ def favorite(asset):
     return back(
         "Equipment saved." if action == "save" else "Removed from saved equipment."
     )
+
+
+@app.post("/renew/<int:loan>")
+def renew(loan):
+    require()
+    day = date.today().isoformat()
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO extensions(loan,original_due,renewed)
+            SELECT id,due,? FROM loans WHERE id=? AND borrower=?
+            AND returned IS NULL AND due>=?
+            ON CONFLICT(loan) DO NOTHING
+        """,
+            (day, loan, g.user["id"], day),
+        )
+    return back(
+        "Renewed for seven days." if result.rowcount else "Renewal unavailable."
+    )
