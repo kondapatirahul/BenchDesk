@@ -609,12 +609,50 @@ def report_issue(asset):
 @app.get("/issues")
 def issues():
     require()
+    scope = request.args.get("scope", "all")
+    restrictions = {
+        "all": "1",
+        "mine": "i.owner=:member",
+        "open": "i.closed IS NULL",
+        "unclaimed": "i.owner IS NULL AND i.closed IS NULL",
+    }
+    if scope not in restrictions or (
+        scope in ("mine", "unclaimed") and not g.user["staff"]
+    ):
+        abort(400)
     rows = db().execute(
         """
-        SELECT i.*,a.title,a.tag,u.name AS author FROM issues i
+        SELECT i.*,o.name AS handler,a.title,a.tag,u.name AS author FROM issues i
         JOIN assets a ON a.id=i.asset JOIN users u ON u.id=i.reporter
-        WHERE i.reporter=? OR ?=1 ORDER BY i.id DESC
-    """,
-        (g.user["id"], g.user["staff"]),
+        LEFT JOIN users o ON o.id=i.owner
+        WHERE (i.reporter=:member OR :staff=1) AND """
+        + restrictions[scope]
+        + " ORDER BY i.id DESC",
+        {"member": g.user["id"], "staff": g.user["staff"]},
     )
     return render_template("issues.html", rows=rows)
+
+
+def issue_notice(text):
+    flash(text)
+    return redirect("/issues", code=303)
+
+
+@app.post("/issues/<int:number>/assignment")
+def assignment(number):
+    require(staff=True)
+    action = request.form["action"]
+    if action not in ("claim", "release"):
+        abort(400)
+    member = g.user["id"]
+    target, current = (member, None) if action == "claim" else (None, member)
+    with db():
+        result = db().execute(
+            """
+            UPDATE issues SET owner=? WHERE id=? AND owner IS ? AND closed IS NULL
+        """,
+            (target, number, current),
+        )
+    return issue_notice(
+        "Assignment updated." if result.rowcount else "Assignment unavailable."
+    )
