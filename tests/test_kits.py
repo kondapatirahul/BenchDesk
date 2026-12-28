@@ -117,6 +117,25 @@ class Kits(unittest.TestCase):
         self.assertIn("slots", self.post("/kits/1/borrow", revision="1").text)
         self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM loans"))
 
+    def test_receipt_cursor_validation(self):
+        for cursor in [
+            "abc",
+            "-1",
+            "??",
+            "9223372036854775808",
+            "12345678901234567890",
+        ]:
+            with self.subTest(cursor=cursor):
+                response = self.client.get(
+                    f"/kits/receipts?before={cursor}"
+                )
+                self.assertEqual(400, response.status_code)
+
+        response = self.client.get(
+            "/kits/receipts?before=9223372036854775807"
+        )
+        self.assertEqual(200, response.status_code)
+
     def test_private_receipt(self):
         self.borrow()
         self.login(3)
