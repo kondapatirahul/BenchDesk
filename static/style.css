@@ -23,3 +23,6 @@ summary {cursor:pointer;font-weight:700}
 details[open] summary {margin-bottom:1rem}
 article small,h2 span {color:#52736a}
 article h3 {font-size:1.4rem;margin:.6rem 0}
+
+.badge {display:inline-block;background:#f5e7ce;color:#714312;border-radius:30px;padding:6px 12px}
+.panel + .panel {margin-top:8px}
