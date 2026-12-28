@@ -46,7 +46,8 @@ article form + form {margin-top:.75rem}
 .location-row {margin:.5rem 0}
 .location-row p {margin:0}
 .copy-control {display:inline-flex;align-items:center;gap:.4rem}
-button.copy-tag,button.copy-location {font-size:.85rem;padding:.2rem .5rem}
+.due-control {display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+button.copy-tag,button.copy-location,button.copy-due-date {font-size:.85rem;padding:.2rem .5rem}
 .copy-feedback {font-size:.8rem;padding:.2rem .55rem;border-radius:12px}
 .copy-feedback.notice {padding:.2rem .55rem}
 .copy-feedback.error {color:#a53219;background:#ffece5;font-weight:600}

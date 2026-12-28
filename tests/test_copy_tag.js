@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   copyEquipmentTag,
   copyEquipmentLocation,
+  copyLoanDueDate,
   SUCCESS_MS,
   ERROR_MS,
 } = require("../static/copy-tag.js");
@@ -338,5 +339,133 @@ test("keeps tag and location feedback independent on repeated clicks", async () 
     assert.equal(locationRow.button.textContent, "Copied");
     assert.equal(locationRow.feedback.hidden, false);
     assert.equal(locationRow.feedback.textContent, "Copied Lab A · Shelf 2");
+  });
+});
+
+function makeDueDateRow(due) {
+  const feedback = {
+    textContent: "",
+    className: "copy-feedback",
+    hidden: true,
+  };
+  const container = {
+    querySelector(selector) {
+      return selector === ".copy-feedback" ? feedback : null;
+    },
+  };
+  const button = {
+    textContent: "Copy Due Date",
+    getAttribute(name) {
+      return name === "data-due-date" ? due : null;
+    },
+    closest(selector) {
+      return selector === ".copy-control" ? container : null;
+    },
+  };
+  return { button, feedback };
+}
+
+test("copies exact loan due date and restores original button label", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const row = makeDueDateRow("2026-12-31");
+    const copied = [];
+    const ok = await copyLoanDueDate(row.button, {
+      async writeText(value) {
+        copied.push(value);
+      },
+    });
+
+    assert.equal(ok, true);
+    assert.deepEqual(copied, ["2026-12-31"]);
+    assert.equal(row.button.textContent, "Copied");
+    assert.equal(row.feedback.textContent, "Copied 2026-12-31");
+    assert.equal(row.feedback.className, "copy-feedback notice");
+    assert.equal(row.feedback.hidden, false);
+
+    const [[timerId, entry]] = scheduled.entries();
+    assert.equal(entry.ms, SUCCESS_MS);
+    flush(timerId);
+    assert.equal(row.button.textContent, "Copy Due Date");
+    assert.equal(row.feedback.textContent, "");
+    assert.equal(row.feedback.hidden, true);
+  });
+});
+
+test("handles missing or whitespace-only loan due dates gracefully", async () => {
+  for (const value of [null, "", "   "]) {
+    await withFakeTimers(async () => {
+      const row = makeDueDateRow(value);
+      let called = false;
+      const ok = await copyLoanDueDate(row.button, {
+        async writeText() {
+          called = true;
+        },
+      });
+
+      assert.equal(ok, false);
+      assert.equal(called, false);
+      assert.equal(row.button.textContent, "Copy Due Date");
+      assert.match(row.feedback.textContent, /Due date unavailable/);
+      assert.equal(row.feedback.className, "copy-feedback error");
+      assert.equal(row.feedback.hidden, false);
+    });
+  }
+});
+
+test("shows error feedback when due date clipboard write rejects or is unavailable", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const row = makeDueDateRow("2026-12-31");
+    const ok = await copyLoanDueDate(row.button, {
+      async writeText() {
+        throw new Error("Permission denied");
+      },
+    });
+
+    assert.equal(ok, false);
+    assert.equal(row.button.textContent, "Copy Due Date");
+    assert.match(row.feedback.textContent, /Copy failed/);
+    assert.match(row.feedback.textContent, /due date/);
+    assert.equal(row.feedback.className, "copy-feedback error");
+    assert.equal(row.feedback.hidden, false);
+
+    const [[timerId, entry]] = scheduled.entries();
+    assert.equal(entry.ms, ERROR_MS);
+    flush(timerId);
+    assert.equal(row.feedback.hidden, true);
+  });
+
+  await withFakeTimers(async () => {
+    const row = makeDueDateRow("2026-12-31");
+    const ok = await copyLoanDueDate(row.button, null);
+    assert.equal(ok, false);
+    assert.match(row.feedback.textContent, /Clipboard unavailable/);
+    assert.equal(row.feedback.className, "copy-feedback error");
+  });
+});
+
+test("keeps due date copy buttons independent across loans", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const loanA = makeDueDateRow("2026-12-27");
+    const loanB = makeDueDateRow("2027-01-04");
+
+    await copyLoanDueDate(loanA.button, { async writeText() {} });
+    await copyLoanDueDate(loanB.button, {
+      async writeText() {
+        throw new Error("denied");
+      },
+    });
+
+    assert.equal(loanA.button.textContent, "Copied");
+    assert.equal(loanA.feedback.textContent, "Copied 2026-12-27");
+    assert.equal(loanB.button.textContent, "Copy Due Date");
+    assert.match(loanB.feedback.textContent, /Copy failed/);
+
+    const [timerA] = scheduled.keys();
+    flush(timerA);
+
+    assert.equal(loanA.button.textContent, "Copy Due Date");
+    assert.equal(loanA.feedback.hidden, true);
+    assert.equal(loanB.feedback.hidden, false);
+    assert.match(loanB.feedback.textContent, /Copy failed/);
   });
 });
