@@ -484,3 +484,22 @@ def usage():
     return render_template(
         "usage.html", stock=inventory_summary(), popular=usage_since(start), days=days
     )
+
+
+@app.get("/returns.ics")
+def reminders():
+    from reminders import calendar
+
+    require()
+    rows = db().execute(
+        """
+        SELECT l.id,l.due,a.title,a.tag FROM loans l JOIN assets a ON a.id=l.asset
+        WHERE l.borrower=? AND l.returned IS NULL ORDER BY l.due,l.id
+    """,
+        (g.user["id"],),
+    )
+    return Response(
+        calendar(rows),
+        mimetype="text/calendar",
+        headers={"Content-Disposition": "attachment; filename=returns.ics"},
+    )
