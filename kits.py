@@ -73,6 +73,27 @@ def checkout(conn, kit, version, member):
     return batch.lastrowid
 
 
+def receipt_data(conn, batch):
+    header = conn.execute(
+        """
+        SELECT b.*,u.name AS borrower FROM kit_batches b JOIN users u ON b.member=u.id
+        WHERE b.id=? AND (b.member=? OR ?=1)
+    """,
+        (batch, g.user["id"], g.user["staff"]),
+    ).fetchone()
+    if not header:
+        abort(404)
+    pieces = conn.execute(
+        """
+        SELECT l.*,a.tag,a.title,e.renewed FROM kit_loans kl
+        JOIN loans l ON kl.loan=l.id JOIN assets a ON a.id=l.asset
+        LEFT JOIN extensions e ON e.loan=l.id WHERE kl.batch=? ORDER BY a.tag
+    """,
+        (batch,),
+    ).fetchall()
+    return header, pieces
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
@@ -155,3 +176,9 @@ def install(app, db, require, spreadsheet_cell):
             }
             return notice(reason.get(str(error), "One or more items are unavailable."))
         return notice(f"Kit checked out. Receipt #{batch}.")
+
+    @app.get("/kits/receipts/<int:batch>")
+    def kit_receipt(batch):
+        require()
+        header, pieces = receipt_data(db(), batch)
+        return render_template("receipt.html", batch=header, pieces=pieces)
