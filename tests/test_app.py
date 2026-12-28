@@ -2199,6 +2199,78 @@ class Desk(unittest.TestCase):
         self.assertNotIn("CAM-01", flagged_rows.text)
         self.assertIn("No matching", flagged_rows.text)
 
+    def test_inspection_equipment_search(self):
+        import re
+
+        def inspection_tags(html):
+            return re.findall(
+                r'<article class="panel"><strong>([^<]+) · [^<]+</strong>', html
+            )
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(403, self.client.get("/inspections?q=cam").status_code)
+
+        self.user(staff=True)
+        self.post("/assets", tag="CAM-01", title="Cinema Camera", category="Media")
+        self.post("/assets", tag="CAM-02", title="Backup Rig", category="Media")
+        self.post("/assets", tag="MIC-01", title="Studio Microphone", category="Audio")
+        self.post("/location/1", room="West")
+        self.post("/location/2", room="West")
+        self.post("/location/3", room="East")
+        self.post("/inspect/1", room="West")  # Matched
+        self.post("/inspect/2", room="North")  # Mismatch (needs review)
+        self.post("/inspect/3", room="East")  # Matched
+
+        # Tag match (case-insensitive, trimmed, partial, ordered by a.tag).
+        tag_html = self.client.get("/inspections?q=%20cam-%20").text
+        self.assertEqual(inspection_tags(tag_html), ["CAM-01", "CAM-02"])
+        self.assertIn('value="cam-"', tag_html)
+        self.assertIn('href="/inspections?flagged=1&amp;q=cam-"', tag_html)
+
+        # Title match (case-insensitive, partial).
+        title_html = self.client.get("/inspections?q=MICRO").text
+        self.assertEqual(inspection_tags(title_html), ["MIC-01"])
+
+        # Combined with flagged=1 preserves hidden input and Show all link carries q.
+        flagged_html = self.client.get("/inspections?flagged=1&q=cam-").text
+        self.assertEqual(inspection_tags(flagged_html), ["CAM-02"])
+        self.assertIn('<input type="hidden" name="flagged" value="1">', flagged_html)
+        self.assertIn('href="/inspections?q=cam-"', flagged_html)
+
+        # No results shows useful empty state.
+        empty_html = self.client.get("/inspections?q=NOPE").text
+        self.assertEqual(inspection_tags(empty_html), [])
+        self.assertIn('No matching equipment for "NOPE".', empty_html)
+
+        # SQL wildcard and injection-like input are treated literally.
+        for bad in ("%25", "' OR '1'='1"):
+            bad_html = self.client.get(f"/inspections?q={bad}").text
+            self.assertEqual(inspection_tags(bad_html), [])
+            self.assertIn("No matching equipment for", bad_html)
+
+        # Empty / whitespace-only search restores all assets.
+        self.assertEqual(
+            inspection_tags(self.client.get("/inspections?q=%20%20").text),
+            ["CAM-01", "CAM-02", "MIC-01"],
+        )
+
+        # Clear Search link restores all inspection records.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear inspection search">Clear Search</a>',
+            flagged_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/inspections")
+        self.assertEqual(
+            inspection_tags(self.client.get(match.group(1)).text),
+            ["CAM-01", "CAM-02", "MIC-01"],
+        )
+
+        # Non-staff member remains forbidden.
+        self.user("jaya")
+        self.assertEqual(403, self.client.get("/inspections?q=cam").status_code)
+
     def test_inspection_csv_quotes_comma_containing_rooms(self):
         import csv
 
