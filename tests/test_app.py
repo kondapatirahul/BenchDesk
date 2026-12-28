@@ -2254,10 +2254,10 @@ class Desk(unittest.TestCase):
             ["CAM-01", "CAM-02", "MIC-01"],
         )
 
-        # Clear Search link restores all inspection records.
+        # Clear Filters link restores all inspection records.
         match = re.search(
             r'<a href="([^"]+)" class="clear-filters" '
-            r'aria-label="Clear inspection search">Clear Search</a>',
+            r'aria-label="Clear inspection filters">Clear Filters</a>',
             flagged_html,
         )
         self.assertIsNotNone(match)
@@ -2270,6 +2270,104 @@ class Desk(unittest.TestCase):
         # Non-staff member remains forbidden.
         self.user("jaya")
         self.assertEqual(403, self.client.get("/inspections?q=cam").status_code)
+
+    def test_inspection_outcome_filter(self):
+        import csv
+        import io
+        import re
+        from urllib.parse import quote
+
+        def inspection_tags(html):
+            return re.findall(
+                r'<article class="panel"><strong>([^<]+) · [^<]+</strong>', html
+            )
+
+        # Anonymous access remains forbidden.
+        self.assertEqual(403, self.client.get("/inspections?outcome=Matched").status_code)
+
+        self.user(staff=True)
+        # Create one asset for each of the 5 existing inspection outcomes:
+        # A-01: Matched, A-02: Mismatch, A-03: On loan, A-04: Unassigned at check, A-05: Unchecked.
+        self.post("/assets", tag="A-01", title="Matched Cam", category="Media")
+        self.post("/assets", tag="A-02", title="Mismatch Cam", category="Media")
+        self.post("/assets", tag="A-03", title="Loaned Mic", category="Audio")
+        self.post("/assets", tag="A-04", title="Unassigned Light", category="Media")
+        self.post("/assets", tag="A-05", title="Unchecked Tripod", category="Media")
+        self.post("/location/1", room="West")
+        self.post("/location/2", room="West")
+        self.post("/inspect/1", room="West")
+        self.post("/inspect/2", room="East")
+        self.post("/borrow/3")
+        self.post("/inspect/4", room="North")
+
+        expected_all = ["A-01", "A-02", "A-03", "A-04", "A-05"]
+
+        # Default (All Outcomes) and invalid outcome fallback return all 5 ordered by a.tag.
+        self.assertEqual(inspection_tags(self.client.get("/inspections").text), expected_all)
+        invalid_html = self.client.get(
+            "/inspections?outcome=Unknown;DROP%20TABLE%20assets--"
+        ).text
+        self.assertEqual(inspection_tags(invalid_html), expected_all)
+        self.assertNotIn("selected>", invalid_html)
+
+        # Every existing outcome filters accurately and marks the option selected.
+        for outcome, expected_tag in (
+            ("Matched", "A-01"),
+            ("Mismatch", "A-02"),
+            ("On loan", "A-03"),
+            ("Unassigned at check", "A-04"),
+            ("Unchecked", "A-05"),
+        ):
+            html = self.client.get(f"/inspections?outcome={quote(outcome)}").text
+            self.assertEqual(inspection_tags(html), [expected_tag])
+            self.assertIn(f'<option value="{outcome}" selected>', html)
+
+        # Combine outcome with q and Needs Review (flagged=1), preserving params on links.
+        combo_html = self.client.get(
+            "/inspections?outcome=Mismatch&q=cam&flagged=1"
+        ).text
+        self.assertEqual(inspection_tags(combo_html), ["A-02"])
+        self.assertIn('value="cam"', combo_html)
+        self.assertIn('<input type="hidden" name="flagged" value="1">', combo_html)
+        self.assertIn(
+            'href="/inspections?q=cam&amp;outcome=Mismatch"', combo_html
+        )
+        # Mutually exclusive flagged=1 + Matched returns useful empty state.
+        empty_html = self.client.get(
+            "/inspections?outcome=Matched&flagged=1"
+        ).text
+        self.assertEqual(inspection_tags(empty_html), [])
+        self.assertIn(
+            'No matching equipment with outcome "Matched".', empty_html
+        )
+        combo_empty = self.client.get(
+            "/inspections?outcome=Mismatch&q=tripod"
+        ).text
+        self.assertIn(
+            'No matching equipment for "tripod" with outcome "Mismatch".', combo_empty
+        )
+
+        # Clear Filters resets all inspection filters.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear inspection filters">Clear Filters</a>',
+            combo_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/inspections")
+        self.assertEqual(
+            inspection_tags(self.client.get(match.group(1)).text), expected_all
+        )
+
+        # /inspections.csv remains unfiltered ("Export all checks").
+        csv_rows = list(
+            csv.reader(io.StringIO(self.client.get("/inspections.csv?outcome=Matched").text))
+        )
+        self.assertEqual(len(csv_rows), 6)  # header + all 5 assets
+
+        # Non-staff member remains forbidden.
+        self.user("jaya")
+        self.assertEqual(403, self.client.get("/inspections?outcome=Matched").status_code)
 
     def test_inspection_csv_quotes_comma_containing_rooms(self):
         import csv

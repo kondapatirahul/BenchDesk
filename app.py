@@ -951,9 +951,18 @@ def inspect_asset(asset):
     )
 
 
-def inspection_rows(q=""):
+INSPECTION_OUTCOMES = (
+    "Matched",
+    "Mismatch",
+    "On loan",
+    "Unassigned at check",
+    "Unchecked",
+)
+
+
+def inspection_rows(q="", outcome=""):
     query = q.strip().casefold()
-    sql = """
+    base = """
         SELECT a.tag,a.title,i.expected,i.observed,i.inspected,u.name,
           CASE WHEN l.id IS NOT NULL THEN 'On loan'
                WHEN i.id IS NULL THEN 'Unchecked'
@@ -967,11 +976,20 @@ def inspection_rows(q=""):
         LEFT JOIN users u ON i.inspector=u.id
         LEFT JOIN loans l ON l.asset=a.id AND l.returned IS NULL
     """
+    where = []
     args = []
     if query:
-        sql += " WHERE (instr(unicode_casefold(a.tag),?) OR instr(unicode_casefold(a.title),?))"
+        where.append(
+            "(instr(unicode_casefold(tag),?) OR instr(unicode_casefold(title),?))"
+        )
         args.extend((query, query))
-    return db().execute(sql + " ORDER BY a.tag", args)
+    if outcome in INSPECTION_OUTCOMES:
+        where.append("outcome=?")
+        args.append(outcome)
+    sql = f"SELECT * FROM ({base})"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    return db().execute(sql + " ORDER BY tag", args)
 
 
 @app.get("/inspections")
@@ -979,12 +997,21 @@ def inspections():
     require(staff=True)
     flagged = request.args.get("flagged") == "1"
     q = request.args.get("q", "").strip()
+    outcome = request.args.get("outcome", "")
+    outcome = outcome if outcome in INSPECTION_OUTCOMES else ""
     rows = [
         r
-        for r in inspection_rows(q)
+        for r in inspection_rows(q, outcome)
         if not flagged or r["outcome"] not in ("Matched", "On loan")
     ]
-    return render_template("inspections.html", rows=rows, flagged=flagged, q=q)
+    return render_template(
+        "inspections.html",
+        rows=rows,
+        flagged=flagged,
+        q=q,
+        outcome=outcome,
+        outcomes=INSPECTION_OUTCOMES,
+    )
 
 
 @app.get("/inspections.csv")
