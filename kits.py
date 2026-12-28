@@ -48,11 +48,30 @@ def install(app, db, require, spreadsheet_cell):
     def kits():
         require()
         rows = db().execute("""
-            SELECT k.*,a.tag,a.title FROM kits k JOIN kit_items p ON p.kit=k.id
-            JOIN assets a ON a.id=p.asset WHERE k.archived=0
+            SELECT k.*,a.tag,a.title,
+            CASE WHEN r.asset IS NOT NULL THEN 'Under repair' WHEN l.id IS NOT NULL THEN 'On loan'
+            ELSE 'Available' END AS state FROM kits k JOIN kit_items p ON p.kit=k.id
+            JOIN assets a ON a.id=p.asset
+            LEFT JOIN loans l ON l.asset=a.id AND l.returned IS NULL
+            LEFT JOIN repairs r ON r.asset=a.id WHERE k.archived=0
             ORDER BY k.name,a.tag
         """)
-        return render_template("kits.html", rows=rows)
+        query = request.args.get("q", "").strip().casefold()
+        groups = {}
+        for row in rows:
+            groups.setdefault(row["id"], []).append(row)
+        matched = []
+        only_ready = request.args.get("ready") == "1"
+        for group in groups.values():
+            if only_ready and any(part["state"] != "Available" for part in group):
+                continue
+            if any(
+                query in part[key].casefold()
+                for part in group
+                for key in ("name", "title", "tag")
+            ):
+                matched.extend(group)
+        return render_template("kits.html", rows=matched)
 
     @app.post("/kits")
     def create_kit():

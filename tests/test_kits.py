@@ -70,3 +70,17 @@ class Kits(unittest.TestCase):
         self.post("/kits/1/edit", name="Broken", tags="MIC,XYZ", revision="1")
         self.assertEqual("Studio", self.scalar("SELECT name FROM kits"))
         self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM kit_items"))
+
+    def test_component_search(self):
+        self.create()
+        self.assertIn("Camera", self.client.get("/kits?q=mic").text)
+        self.assertIn("No kits", self.client.get("/kits?q=%25").text)
+
+    def test_ready_filter(self):
+        self.create()
+        self.post("/repair/1", reason="Lens")
+        self.assertIn("No kits", self.client.get("/kits?ready=1").text)
+        self.assertIn("Under repair", self.client.get("/kits").text)
+        self.post("/restore/1")
+        self.post("/borrow/2")
+        self.assertIn("No kits", self.client.get("/kits?ready=1").text)
