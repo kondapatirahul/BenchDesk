@@ -744,7 +744,7 @@ class Desk(unittest.TestCase):
         self.assertIn("<small>DUE TODAY</small><h2>1</h2>", overdue_html)
         self.assertIn("<small>DUE TOMORROW</small><h2>1</h2>", overdue_html)
         self.assertIn(
-            '<a href="/" class="clear-filters" aria-label="Reset overdue loan filter">Show all loans</a>',
+            '<a href="/" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>',
             overdue_html,
         )
 
@@ -760,7 +760,7 @@ class Desk(unittest.TestCase):
             '<input type="hidden" name="sort" value="title_desc">', combined_html
         )
         match = re.search(
-            r'<a href="([^"]+)" class="clear-filters" aria-label="Reset overdue loan filter">Show all loans</a>',
+            r'<a href="([^"]+)" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>',
             combined_html,
         )
         self.assertIsNotNone(match)
@@ -789,6 +789,113 @@ class Desk(unittest.TestCase):
         sara_html = self.client.get("/?overdue_only=1").text
         self.assertEqual(loan_tags(sara_html), [])
         self.assertIn("No overdue loans.", sara_html)
+
+    def test_due_today_loan_filter(self):
+        import re
+        from datetime import date, timedelta
+
+        def loan_tags(html):
+            return re.findall(
+                r'<div class="panel row"><strong>[^<]+ · ([^<]+)</strong>', html
+            )
+
+        today = date.today()
+        d = lambda offset: (today + timedelta(days=offset)).isoformat()
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("nina", "test-pass-123", False)  # id=2
+            create_user("sara", "test-pass-123", False)  # id=3
+
+        self.post("/assets", tag="OV-01", title="Past Due", category="Lab")
+        self.post("/assets", tag="TD-01", title="Today Alex", category="Lab")
+        self.post("/assets", tag="TD-02", title="Today Nina", category="Media")
+        self.post("/assets", tag="TM-01", title="Tomorrow Loan", category="Lab")
+        self.post("/assets", tag="FT-01", title="Future Loan", category="Media")
+        self.post("/assets", tag="RT-01", title="Returned Today", category="Lab")
+
+        with app.app_context(), db():
+            rows = [
+                (1, 1, d(-9), d(-2), None),
+                (2, 1, d(-7), d(0), None),
+                (3, 2, d(-7), d(0), None),
+                (4, 1, d(-6), d(1), None),
+                (5, 2, d(-2), d(5), None),
+                (6, 1, d(-7), d(0), d(0)),  # returned today: must not appear
+            ]
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                rows,
+            )
+
+        # Due Today only shows unreturned loans due on date.today().
+        today_html = self.client.get("/?due_today=1").text
+        self.assertEqual(loan_tags(today_html), ["TD-01", "TD-02"])
+        self.assertIn("All active loans · 2 due today of 5", today_html)
+        self.assertRegex(
+            today_html,
+            r'<input type="checkbox" name="due_today" value="1"\s*checked\s*>',
+        )
+        self.assertIn("<small>OVERDUE</small><h2>1</h2>", today_html)
+        self.assertIn("<small>DUE TODAY</small><h2>2</h2>", today_html)
+        self.assertIn("<small>DUE TOMORROW</small><h2>1</h2>", today_html)
+
+        # Simultaneous selection shows the union (Overdue OR Due Today) ordered by due, id.
+        both_html = self.client.get(
+            "/?overdue_only=1&due_today=1&q=Today&sort=category_asc"
+        ).text
+        self.assertEqual(loan_tags(both_html), ["OV-01", "TD-01", "TD-02"])
+        self.assertIn("All active loans · 3 overdue or due today of 5", both_html)
+        self.assertRegex(
+            both_html,
+            r'<input type="checkbox" name="overdue_only" value="1"\s*checked\s*>',
+        )
+        self.assertRegex(
+            both_html,
+            r'<input type="checkbox" name="due_today" value="1"\s*checked\s*>',
+        )
+        self.assertIn('<input type="hidden" name="overdue_only" value="1">', both_html)
+        self.assertIn('<input type="hidden" name="due_today" value="1">', both_html)
+        self.assertIn('<input type="hidden" name="q" value="Today">', both_html)
+        self.assertIn(
+            '<input type="hidden" name="sort" value="category_asc">', both_html
+        )
+
+        # Reset link removes both loan filters while preserving catalog parameters.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>',
+            both_html,
+        )
+        self.assertIsNotNone(match)
+        reset_href = match.group(1).replace("&amp;", "&")
+        self.assertNotIn("overdue_only", reset_href)
+        self.assertNotIn("due_today", reset_href)
+        self.assertIn("q=Today", reset_href)
+        self.assertIn("sort=category_asc", reset_href)
+        reset_html = self.client.get(reset_href).text
+        self.assertEqual(
+            loan_tags(reset_html), ["OV-01", "TD-01", "TD-02", "TM-01", "FT-01"]
+        )
+        self.assertIn('value="Today"', reset_html)
+        self.assertIn('value="category_asc" selected', reset_html)
+
+        # Member permissions and borrowing limit remain accurate.
+        self.post("/login", name="nina", password="test-pass-123")
+        nina_html = self.client.get("/?due_today=1").text
+        self.assertEqual(loan_tags(nina_html), ["TD-02"])
+        self.assertNotIn("alex", nina_html)
+        self.assertIn("My loans · 1 due today of 2", nina_html)
+        self.assertIn("Your borrowing limit · 2 of 3 in use.", nina_html)
+
+        # Empty states for due-today only and combined filters.
+        self.post("/login", name="sara", password="test-pass-123")
+        self.assertIn("No loans due today.", self.client.get("/?due_today=1").text)
+        self.assertIn(
+            "No overdue or due-today loans.",
+            self.client.get("/?overdue_only=1&due_today=1").text,
+        )
 
     def test_repairs(self):
         self.setup_asset()

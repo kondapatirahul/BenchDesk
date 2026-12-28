@@ -61,15 +61,22 @@ def health():
 def index():
     loans = active() if g.user else []
     overdue_only = request.args.get("overdue_only") == "1"
+    due_today = request.args.get("due_today") == "1"
+    loan_statuses = set()
+    if overdue_only:
+        loan_statuses.add("Overdue")
+    if due_today:
+        loan_statuses.add("Due today")
     shown_loans = (
-        [loan for loan in loans if loan["status"] == "Overdue"]
-        if overdue_only
+        [loan for loan in loans if loan["status"] in loan_statuses]
+        if loan_statuses
         else loans
     )
+    loan_filter_keys = {"overdue_only", "due_today"}
     other_args = [
-        (k, v) for k, v in request.args.items(multi=True) if k != "overdue_only"
+        (k, v) for k, v in request.args.items(multi=True) if k not in loan_filter_keys
     ]
-    reset_overdue_url = url_for("index") + (
+    reset_loans_url = url_for("index") + (
         f"?{urlencode(other_args)}" if other_args else ""
     )
     return render_template(
@@ -83,7 +90,8 @@ def index():
         loans=loans,
         shown_loans=shown_loans,
         overdue_only=overdue_only,
-        reset_overdue_url=reset_overdue_url,
+        due_today=due_today,
+        reset_loans_url=reset_loans_url,
         assets=catalog() if g.user else [],
     )
 
