@@ -441,3 +441,26 @@ class Desk(unittest.TestCase):
             403, self.post("/issues/1/assignment", action="claim").status_code
         )
         self.assertEqual(400, self.client.get("/issues?scope=mine").status_code)
+
+    def resolve(self):
+        self.claim()
+        return self.post("/issues/1/close", resolution="Lens replaced")
+
+    def test_report_closure(self):
+        self.assertIn("Lens replaced", self.resolve().text)
+        self.assertIn("No reports", self.client.get("/issues?scope=open").text)
+        self.assertIn(
+            "Claim an open",
+            self.post("/issues/1/close", resolution="Changed result").text,
+        )
+        self.assertIn(
+            "Report submitted", self.post("/issues/1", description="Another issue").text
+        )
+
+    def test_unassigned_closure(self):
+        self.issue()
+        self.assertIn(
+            "Claim an open",
+            self.post("/issues/1/close", resolution="Not assigned").text,
+        )
+        self.assertIn("5–500", self.post("/issues/1/close", resolution=" ").text)
