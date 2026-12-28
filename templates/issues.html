@@ -1,0 +1,13 @@
+{% extends "desk.html" %}
+{% block title %}Equipment reports{% endblock %}
+{% block content %}
+{% for row in rows %}
+<article class="panel">
+<small>#{{ row.id }} · {{ row.created }} UTC</small>
+<h2>{{ row.tag }} · {{ row.title }}</h2>
+{% if g.user.staff %}Reported by {{ row.author }}{% endif %}
+<p>{{ row.description }}</p>
+<!-- controls -->
+</article>
+{% else %}<p>No reports found.</p>{% endfor %}
+{% endblock %}

@@ -109,6 +109,10 @@
 <label>Shelf<input maxlength="30" name="shelf" value="{{ item.shelf or '' }}"></label>
 <button>Save location</button></form></details>{% endif %}
 {% if g.user.staff %}<a href="{{ url_for('repairs',tag=item.tag) }}">View repairs</a>{% endif %}
+<details><summary>Report a problem</summary>
+<form method="post" action="/issues/{{ item.id }}">{{ token() }}
+<label>What happened?<textarea name="description" minlength="5" maxlength="600" required></textarea></label>
+<button>Submit report</button></form></details>
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
@@ -116,6 +120,7 @@
 <nav class="panel row"><a href="/history">Return history →</a>{% if g.user.staff %}<a href="/loans.csv">Export all loans ↓</a>{% endif %}
 {% if g.user.staff %}<a href="/repairs">Repair history</a>{% endif %}
 {% if g.user.staff %}<a href="/usage">Usage report</a>{% endif %}
+<a href="/issues">Equipment reports</a>
 <!-- reports --></nav>
 <details class="panel"><summary>Change password</summary>
 <form action="/password" method="post">{{ token() }}

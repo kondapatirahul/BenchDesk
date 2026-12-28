@@ -36,3 +36,8 @@ article details {margin-top:1rem}
 
 button.link {background:transparent;color:#145349;padding:.5rem 0}
 button.link:hover {text-decoration:underline}
+
+textarea {display:block;width:100%;font:inherit;min-height:7rem;margin:.5rem 0 1rem;
+ padding:.75rem;border:1px solid #b7c6bc;border-radius:10px;resize:vertical}
+main {padding-bottom:2rem}
+article form + form {margin-top:.75rem}
