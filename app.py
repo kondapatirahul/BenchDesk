@@ -54,6 +54,7 @@ def health():
 def index():
     return render_template(
         "home.html",
+        ready=ready_watches(g.user["id"]) if g.user else [],
         categories=(
             db().execute("SELECT DISTINCT category FROM assets ORDER BY category")
             if g.user
@@ -756,3 +757,41 @@ def watch(asset):
         if result.rowcount
         else "Already watched or currently available."
     )
+
+
+def ready_watches(member):
+    return (
+        db()
+        .execute(
+            """
+        SELECT a.id,a.title,a.tag FROM watches w
+        JOIN assets a ON a.id=w.asset
+        WHERE w.member=? AND NOT EXISTS (
+            SELECT 1 FROM loans WHERE asset=w.asset AND returned IS NULL
+        ) AND NOT EXISTS (SELECT 1 FROM repairs WHERE asset=w.asset)
+        ORDER BY w.started,a.tag
+    """,
+            (member,),
+        )
+        .fetchall()
+    )
+
+
+@app.post("/watch/clear-ready")
+def clear_ready():
+    require()
+    tags = request.form.getlist("shown")
+    if not 1 <= len(tags) <= 3 or any(
+        not re.fullmatch("[0-9]{1,18}", tag) for tag in tags
+    ):
+        abort(400)
+    with db():
+        db().executemany(
+            """
+            DELETE FROM watches WHERE member=? AND asset=?
+            AND NOT EXISTS(SELECT 1 FROM loans WHERE asset=watches.asset AND returned IS NULL)
+            AND NOT EXISTS(SELECT 1 FROM repairs WHERE asset=watches.asset)
+        """,
+            [(g.user["id"], tag) for tag in tags],
+        )
+    return back("Available watches updated.")
