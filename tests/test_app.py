@@ -386,7 +386,7 @@ class Desk(unittest.TestCase):
         with app.app_context():
             rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
             self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
-            self.assertEqual(2, db().execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(3, db().execute("PRAGMA user_version").fetchone()[0])
 
     def test_reject_future_version(self):
         import sqlite3
