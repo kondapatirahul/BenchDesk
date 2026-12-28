@@ -217,7 +217,9 @@ def install(app, db, require, spreadsheet_cell):
     def kit_receipt(batch):
         require()
         header, pieces = receipt_data(db(), batch)
-        return render_template("receipt.html", batch=header, pieces=pieces)
+        return render_template(
+            "receipt.html", batch=header, pieces=pieces, today=date.today().isoformat()
+        )
 
     @app.get("/kits/receipts")
     def kit_receipts():
