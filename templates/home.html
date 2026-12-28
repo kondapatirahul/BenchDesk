@@ -64,6 +64,10 @@
 <!-- return -->
 </div>
 {% else %}<p>No active loans.</p>{% endfor %}
+{% if loans|selectattr('borrower','equalto',g.user.id)|list %}
+<details class="panel"><summary>My calendar reminders</summary>
+<p>Import this snapshot into your calendar. Update imported events manually after a renewal or return.</p>
+<a href="/returns.ics" download>Download return dates (.ics)</a></details>{% endif %}
 <!-- loans -->
 {% set mine=loans|selectattr('borrower','equalto',g.user.id)|list %}
 {% set blocked=mine|selectattr('status','equalto','Overdue')|list|length > 0 %}
