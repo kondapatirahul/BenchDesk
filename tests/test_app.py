@@ -1040,6 +1040,99 @@ class Desk(unittest.TestCase):
             1,
         )
 
+    def test_history_tag_search(self):
+        import re
+
+        def history_tags(html):
+            return re.findall(
+                r'<article class="panel"><strong>[^<]+ · ([^<]+)</strong>', html
+            )
+
+        # Anonymous access remains forbidden even with a tag query.
+        self.assertEqual(self.client.get("/history?tag=CAM-01").status_code, 403)
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("sam", "test-pass-123", False)  # id=2
+
+        self.post("/assets", tag="CAM-01", title="Camera One", category="Media")
+        self.post("/assets", tag="CAM-02", title="Camera Two", category="Media")
+        self.post("/assets", tag="MIC-01", title="Microphone", category="Audio")
+        self.post("/assets", tag="CAM-99", title="Active Cam", category="Media")
+
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                [
+                    (1, 1, "2026-01-01", "2026-01-08", "2026-01-05"),  # CAM-01 alex
+                    (2, 2, "2026-01-02", "2026-01-09", "2026-01-06"),  # CAM-02 sam
+                    (3, 1, "2026-01-03", "2026-01-10", "2026-01-07"),  # MIC-01 alex
+                    (4, 1, "2026-01-04", "2026-01-11", None),  # active, excluded
+                ],
+            )
+
+        # Exact, trimmed, and case-insensitive match.
+        exact_html = self.client.get("/history?tag=%20cam-01%20").text
+        self.assertEqual(history_tags(exact_html), ["CAM-01"])
+        self.assertIn('value="cam-01"', exact_html)
+
+        # Partial case-insensitive match preserves returned DESC, id DESC order and excludes active loans.
+        partial_html = self.client.get("/history?tag=cam-").text
+        self.assertEqual(history_tags(partial_html), ["CAM-02", "CAM-01"])
+        self.assertNotIn("CAM-99", partial_html)
+
+        # SQL wildcard and injection-like input are treated literally.
+        for bad in ("%25", "' OR '1'='1"):
+            bad_html = self.client.get(f"/history?tag={bad}").text
+            self.assertEqual(history_tags(bad_html), [])
+            self.assertIn("No returned loans matching tag", bad_html)
+
+        # Useful empty state on no matches.
+        empty_html = self.client.get("/history?tag=NOPE").text
+        self.assertEqual(history_tags(empty_html), [])
+        self.assertIn('No returned loans matching tag "NOPE".', empty_html)
+
+        # Clear Search link restores complete return history.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear return history search">Clear Search</a>',
+            exact_html,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "/history")
+        self.assertEqual(
+            history_tags(self.client.get(match.group(1)).text),
+            ["MIC-01", "CAM-02", "CAM-01"],
+        )
+        # Empty / whitespace-only search returns full history.
+        self.assertEqual(
+            history_tags(self.client.get("/history?tag=%20%20").text),
+            ["MIC-01", "CAM-02", "CAM-01"],
+        )
+
+        # Pagination preserves tag parameter and filters older pages.
+        with app.app_context(), db():
+            for _ in range(20):
+                db().execute(
+                    "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(1,1,'2026-01-01','2026-01-08','2026-01-09')"
+                )
+        page1 = self.client.get("/history?tag=cam-").text
+        self.assertEqual(len(history_tags(page1)), 20)
+        next_match = re.search(r'<a href="([^"]+)">Older returns', page1)
+        self.assertIsNotNone(next_match)
+        next_href = next_match.group(1).replace("&amp;", "&")
+        self.assertIn("tag=cam-", next_href)
+        page2 = self.client.get(next_href).text
+        self.assertEqual(history_tags(page2), ["CAM-02", "CAM-01"])
+
+        # Member privacy: sam sees only their own matching returned loans.
+        self.post("/login", name="sam", password="test-pass-123")
+        sam_html = self.client.get("/history?tag=cam-").text
+        self.assertEqual(history_tags(sam_html), ["CAM-02"])
+        self.assertNotIn("alex", sam_html)
+
     def test_export(self):
         import csv
         import io
