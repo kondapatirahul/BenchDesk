@@ -56,7 +56,22 @@ def install(app, db, require, spreadsheet_cell):
             LEFT JOIN repairs r ON r.asset=a.id WHERE k.archived=0
             ORDER BY k.name,a.tag
         """)
-        return render_template("kits.html", rows=rows)
+        query = request.args.get("q", "").strip().casefold()
+        groups = {}
+        for row in rows:
+            groups.setdefault(row["id"], []).append(row)
+        matched = []
+        only_ready = request.args.get("ready") == "1"
+        for group in groups.values():
+            if only_ready and any(part["state"] != "Available" for part in group):
+                continue
+            if any(
+                query in part[key].casefold()
+                for part in group
+                for key in ("name", "title", "tag")
+            ):
+                matched.extend(group)
+        return render_template("kits.html", rows=matched)
 
     @app.post("/kits")
     def create_kit():
