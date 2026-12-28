@@ -228,3 +228,11 @@ def receive(loan):
             (date.today().isoformat(), loan),
         )
         return result.rowcount == 1
+
+
+@app.post("/receive/<int:loan>")
+def return_item(loan):
+    require(staff=True)
+    if not receive(loan):
+        return back("No open loan found.")
+    return back("Return recorded.")
