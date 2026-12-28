@@ -1,0 +1,11 @@
+{% extends "desk.html" %}
+{% block title %}Kit receipts{% endblock %}
+{% block content %}
+<a href="/kits">Browse kits</a>
+{% for row in rows %}
+<article class="panel row"><a href="/kits/receipts/{{ row.id }}">#{{ row.id }} · {{ row.label }}</a>
+<span>{{ row.borrower }} · {{ row.issued }}</span>
+<span class="badge">{{ row.received }}/{{ row.total }} returned</span></article>
+{% else %}<p>No kit receipts.</p>{% endfor %}
+{% if more %}<a href="?before={{ rows[-1].id }}">Older receipts</a>{% endif %}
+{% endblock %}

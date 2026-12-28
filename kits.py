@@ -182,3 +182,29 @@ def install(app, db, require, spreadsheet_cell):
         require()
         header, pieces = receipt_data(db(), batch)
         return render_template("receipt.html", batch=header, pieces=pieces)
+
+    @app.get("/kits/receipts")
+    def kit_receipts():
+        require()
+        before = request.args.get("before", "9223372036854775807")
+        if (
+            not before.isascii()
+            or not before.isdecimal()
+            or len(before) > 19
+            or int(before) > 2**63 - 1
+        ):
+            abort(400)
+        rows = (
+            db()
+            .execute(
+                """
+            SELECT b.*,u.name AS borrower,COUNT(*) AS total,COUNT(l.returned) AS received
+            FROM kit_batches b JOIN users u ON u.id=b.member JOIN kit_loans k ON k.batch=b.id
+            JOIN loans l ON l.id=k.loan WHERE b.id<? AND (b.member=? OR ?=1)
+            GROUP BY b.id ORDER BY b.id DESC LIMIT 21
+        """,
+                (int(before), g.user["id"], g.user["staff"]),
+            )
+            .fetchall()
+        )
+        return render_template("receipts.html", rows=rows[:20], more=len(rows) > 20)
