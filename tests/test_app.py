@@ -126,3 +126,21 @@ class Desk(unittest.TestCase):
         self.post("/repair/1", reason="Broken lens")
         self.assertNotIn(b"Broken lens", self.user("rohan").data)
         self.assertEqual(self.post("/restore/1").status_code, 403)
+
+    def test_deadlines(self):
+        from app import due_status, date
+
+        today = date(2028, 2, 29)
+        for day, label in [
+            ("2028-02-28", "Overdue"),
+            ("2028-02-29", "Due today"),
+            ("2028-03-01", "Due tomorrow"),
+            ("2028-03-02", "On schedule"),
+        ]:
+            self.assertEqual(due_status(day, today), label)
+
+    def test_overdue(self):
+        self.checkout()
+        with app.app_context(), db():
+            db().execute("UPDATE loans SET issued='2020-01-01',due='2020-01-08'")
+        self.assertIn(b"Overdue", self.client.get("/").data)
