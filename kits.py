@@ -175,7 +175,8 @@ def install(app, db, require, spreadsheet_cell):
                 "overdue": "Return overdue items first.",
             }
             return notice(reason.get(str(error), "One or more items are unavailable."))
-        return notice(f"Kit checked out. Receipt #{batch}.")
+        flash("Kit checked out.")
+        return redirect(f"/kits/receipts/{batch}", code=303)
 
     @app.get("/kits/receipts/<int:batch>")
     def kit_receipt(batch):

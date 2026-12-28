@@ -41,3 +41,9 @@ textarea {display:block;width:100%;font:inherit;min-height:7rem;margin:.5rem 0 1
  padding:.75rem;border:1px solid #b7c6bc;border-radius:10px;resize:vertical}
 main {padding-bottom:2rem}
 article form + form {margin-top:.75rem}
+
+@media print {
+  header,nav,form,button,.notice {display:none}
+  body {color:black;background:white;padding:0}
+  article {break-inside:avoid}
+}
