@@ -656,3 +656,22 @@ def assignment(number):
     return issue_notice(
         "Assignment updated." if result.rowcount else "Assignment unavailable."
     )
+
+
+@app.post("/issues/<int:number>/close")
+def close_issue(number):
+    require(staff=True)
+    note = request.form["resolution"].strip()
+    if not 5 <= len(note) <= 500:
+        return issue_notice("Write a resolution of 5–500 characters.")
+    with db():
+        result = db().execute(
+            """
+            UPDATE issues SET resolution=?,closed=CURRENT_TIMESTAMP
+            WHERE id=? AND owner=? AND closed IS NULL
+        """,
+            (note, number, g.user["id"]),
+        )
+    return issue_notice(
+        "Report closed." if result.rowcount else "Claim an open report first."
+    )
