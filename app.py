@@ -28,7 +28,14 @@ def db():
         g.conn = sqlite3.connect(app.config["DATABASE"])
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
-        g.conn.executescript(Path(app.root_path, "schema.sql").read_text())
+        version = g.conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > 2:
+            raise RuntimeError("This database requires a newer BenchDesk release.")
+        if version < 2:
+            schema = Path(app.root_path, "schema.sql").read_text()
+            g.conn.executescript(
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=2;\nCOMMIT;"
+            )
     return g.conn
 
 
@@ -561,3 +568,18 @@ def backup(destination):
     except (ValueError, sqlite3.Error, OSError) as error:
         raise click.ClickException(str(error)) from error
     click.echo("Verified backup saved.")
+
+
+@app.cli.command("check-db")
+def check_database():
+    """Apply pending migrations and check the desk database."""
+    from snapshots import verify
+
+    try:
+        connection = db()
+        probe = connection.cursor()
+        probe.row_factory = None
+        verify(probe)
+    except (ValueError, sqlite3.Error, RuntimeError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo("Desk database verified.")
