@@ -24,6 +24,13 @@
 <button>Close report</button></form></details>{% endif %}
 {% if row.held %}<p>Equipment under repair</p>
 {% elif row.borrowed %}<p>Equipment on loan</p>{% endif %}
+{% if g.user.staff and row.owner==g.user.id and not row.closed %}
+{% if not row.held and not row.borrowed %}
+<details><summary>Start a repair</summary>
+<form method="post" action="/issues/{{ row.id }}/hold">{{ csrf() }}
+<label>Private staff note<input required maxlength="100" name="reason"></label>
+<button>Place repair hold</button></form></details>{% endif %}
+<a href="{{ url_for('repairs',tag=row.tag) }}">Check repair history</a>{% endif %}
 <!-- controls -->
 </article>
 {% else %}<p>No reports found.</p>{% endfor %}
