@@ -238,6 +238,59 @@ class Desk(unittest.TestCase):
         self.assertIn('data-tag="CAM-01"', filtered)
         self.assertNotIn('data-tag="TRP-02"', filtered)
 
+    def test_copy_location_controls(self):
+        self.user(staff=True)
+        self.asset("CAM-01", "Camera")
+        self.asset("TRP-02", "Tripod")
+        self.asset("MIC-03", "Microphone")
+        self.post("/location/1", room="Lab A", shelf="Shelf 2")
+        self.post("/location/2", room="Lab B & C", shelf='Bin "1"')
+
+        html = self.client.get("/?sort=title_desc").text
+
+        # CSP-compliant external script serves location copy handler.
+        self.assertIn('<script src="/static/copy-tag.js" defer></script>', html)
+        self.assertNotIn("onclick=", html)
+        with self.client.get("/static/copy-tag.js") as script:
+            self.assertEqual(script.status_code, 200)
+            self.assertIn("copyEquipmentLocation", script.text)
+
+        # Room + shelf item copies exact displayed location.
+        self.assertIn("<p>Lab A · Shelf 2</p>", html)
+        self.assertIn(
+            '<button type="button" class="link copy-location" '
+            'data-location="Lab A · Shelf 2" '
+            'aria-label="Copy location Lab A · Shelf 2 for CAM-01">Copy Location</button>',
+            html,
+        )
+        # Special characters in room/shelf are safely escaped.
+        self.assertIn(
+            'data-location="Lab B &amp; C · Bin &#34;1&#34;"',
+            html,
+        )
+        # Item without a location does not render a Copy Location button.
+        self.assertEqual(html.count("copy-location"), 2)
+        self.assertNotIn("for MIC-03", html)
+
+        # Room-only location omits the shelf separator.
+        self.post("/location/3", room="Studio 1", shelf="")
+        room_only_html = self.client.get("/?q=MIC-03").text
+        self.assertIn("<p>Studio 1</p>", room_only_html)
+        self.assertIn(
+            'data-location="Studio 1" '
+            'aria-label="Copy location Studio 1 for MIC-03"',
+            room_only_html,
+        )
+        self.assertNotIn("Studio 1 ·", room_only_html)
+
+        # Existing room filter and reverse sort preserve copy-location controls.
+        self.assertLess(
+            html.index('data-tag="TRP-02"'), html.index('data-tag="CAM-01"')
+        )
+        filtered = self.client.get("/?room=Lab+A").text
+        self.assertIn('data-location="Lab A · Shelf 2"', filtered)
+        self.assertNotIn('data-tag="TRP-02"', filtered)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")

@@ -107,7 +107,7 @@
 {% for item in assets %}
 <article><div class="row tag-row"><small>{{ item.category }} / {{ item.tag }}</small><span class="copy-control"><button type="button" class="link copy-tag" data-tag="{{ item.tag }}" aria-label="Copy equipment tag {{ item.tag }}">Copy</button><span class="copy-feedback" role="status" aria-live="polite" hidden></span></span></div>
 <h3>{{ item.title }}</h3>
-{% if item.room %}<p>{{ item.room }}{% if item.shelf %} · {{ item.shelf }}{% endif %}</p>{% endif %}
+{% if item.room %}{% set location_text = item.room ~ (' · ' ~ item.shelf if item.shelf else '') %}<div class="row location-row"><p>{{ location_text }}</p><span class="copy-control"><button type="button" class="link copy-location" data-location="{{ location_text }}" aria-label="Copy location {{ location_text }} for {{ item.tag }}">Copy Location</button><span class="copy-feedback" role="status" aria-live="polite" hidden></span></span></div>{% endif %}
 {% if item.reason %}<span class="badge">Under repair</span>
 {% if g.user.staff %}<p>{{ item.reason }}</p>
 <form method="post" action="/restore/{{ item.id }}">{{ token() }}<button>Clear hold</button></form>{% endif %}

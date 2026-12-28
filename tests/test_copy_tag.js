@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { copyEquipmentTag, SUCCESS_MS, ERROR_MS } = require("../static/copy-tag.js");
+const {
+  copyEquipmentTag,
+  copyEquipmentLocation,
+  SUCCESS_MS,
+  ERROR_MS,
+} = require("../static/copy-tag.js");
 
 function makeRow(tag) {
   const feedback = {
@@ -189,5 +194,149 @@ test("resets prior timer when clicking the same row twice", async () => {
     await copyEquipmentTag(row.button, clipboard);
     assert.equal(scheduled.size, 1);
     assert.equal(scheduled.has(firstTimer), false);
+  });
+});
+
+function makeLocationRow(location) {
+  const feedback = {
+    textContent: "",
+    className: "copy-feedback",
+    hidden: true,
+  };
+  const container = {
+    querySelector(selector) {
+      return selector === ".copy-feedback" ? feedback : null;
+    },
+  };
+  const button = {
+    textContent: "Copy Location",
+    getAttribute(name) {
+      return name === "data-location" ? location : null;
+    },
+    closest(selector) {
+      return selector === ".copy-control" ? container : null;
+    },
+  };
+  return { button, feedback };
+}
+
+test("copies exact room and shelf location and restores button label", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const row = makeLocationRow("Lab A · Shelf 2");
+    const copied = [];
+    const ok = await copyEquipmentLocation(row.button, {
+      async writeText(value) {
+        copied.push(value);
+      },
+    });
+
+    assert.equal(ok, true);
+    assert.deepEqual(copied, ["Lab A · Shelf 2"]);
+    assert.equal(row.button.textContent, "Copied");
+    assert.equal(row.feedback.textContent, "Copied Lab A · Shelf 2");
+    assert.equal(row.feedback.className, "copy-feedback notice");
+    assert.equal(row.feedback.hidden, false);
+
+    const [[timerId, entry]] = scheduled.entries();
+    assert.equal(entry.ms, SUCCESS_MS);
+    flush(timerId);
+    assert.equal(row.button.textContent, "Copy Location");
+    assert.equal(row.feedback.textContent, "");
+    assert.equal(row.feedback.hidden, true);
+  });
+});
+
+test("copies exact room-only location", async () => {
+  await withFakeTimers(async () => {
+    const row = makeLocationRow("Studio 1");
+    const copied = [];
+    const ok = await copyEquipmentLocation(row.button, {
+      async writeText(value) {
+        copied.push(value);
+      },
+    });
+
+    assert.equal(ok, true);
+    assert.deepEqual(copied, ["Studio 1"]);
+    assert.equal(row.feedback.textContent, "Copied Studio 1");
+  });
+});
+
+test("handles missing or whitespace-only location gracefully", async () => {
+  for (const value of [null, "", "   "]) {
+    await withFakeTimers(async () => {
+      const row = makeLocationRow(value);
+      let called = false;
+      const ok = await copyEquipmentLocation(row.button, {
+        async writeText() {
+          called = true;
+        },
+      });
+
+      assert.equal(ok, false);
+      assert.equal(called, false);
+      assert.equal(row.button.textContent, "Copy Location");
+      assert.match(row.feedback.textContent, /Location unavailable/);
+      assert.equal(row.feedback.className, "copy-feedback error");
+      assert.equal(row.feedback.hidden, false);
+    });
+  }
+});
+
+test("shows error feedback when location clipboard write rejects", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const row = makeLocationRow("Lab A · Shelf 2");
+    const ok = await copyEquipmentLocation(row.button, {
+      async writeText() {
+        throw new Error("Permission denied");
+      },
+    });
+
+    assert.equal(ok, false);
+    assert.equal(row.button.textContent, "Copy Location");
+    assert.match(row.feedback.textContent, /Copy failed/);
+    assert.match(row.feedback.textContent, /location/);
+    assert.equal(row.feedback.className, "copy-feedback error");
+    assert.equal(row.feedback.hidden, false);
+
+    const [[timerId, entry]] = scheduled.entries();
+    assert.equal(entry.ms, ERROR_MS);
+    flush(timerId);
+    assert.equal(row.feedback.hidden, true);
+  });
+});
+
+test("shows error feedback when clipboard API is unavailable for location", async () => {
+  await withFakeTimers(async () => {
+    const row = makeLocationRow("Lab A");
+    const ok = await copyEquipmentLocation(row.button, null);
+
+    assert.equal(ok, false);
+    assert.equal(row.button.textContent, "Copy Location");
+    assert.match(row.feedback.textContent, /Clipboard unavailable/);
+    assert.equal(row.feedback.className, "copy-feedback error");
+    assert.equal(row.feedback.hidden, false);
+  });
+});
+
+test("keeps tag and location feedback independent on repeated clicks", async () => {
+  await withFakeTimers(async ({ scheduled, flush }) => {
+    const tagRow = makeRow("CAM-01");
+    const locationRow = makeLocationRow("Lab A · Shelf 2");
+    const clipboard = { async writeText() {} };
+
+    await copyEquipmentTag(tagRow.button, clipboard);
+    await copyEquipmentLocation(locationRow.button, clipboard);
+    await copyEquipmentLocation(locationRow.button, clipboard);
+
+    assert.equal(scheduled.size, 2);
+    const [tagTimer] = scheduled.keys();
+    flush(tagTimer);
+
+    assert.equal(tagRow.button.textContent, "Copy");
+    assert.equal(tagRow.feedback.hidden, true);
+    assert.equal(locationRow.button.textContent, "Copied");
+    assert.equal(locationRow.feedback.hidden, false);
+    assert.equal(locationRow.feedback.textContent, "Copied Lab A · Shelf 2");
   });
 });
