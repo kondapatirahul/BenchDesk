@@ -418,3 +418,26 @@ class Desk(unittest.TestCase):
         )
         for text in ["   ", "abc", "x" * 601]:
             self.assertIn("5–600", self.post("/issues/1", description=text).text)
+
+    def claim(self):
+        self.issue()
+        return self.post("/issues/1/assignment", action="claim")
+
+    def test_assignment(self):
+        self.assertIn("Assigned to alex", self.claim().text)
+        self.assertIn("No reports", self.client.get("/issues?scope=unclaimed").text)
+        self.post("/issues/1/assignment", action="release")
+        self.assertIn("No reports", self.client.get("/issues?scope=mine").text)
+
+    def test_assignment_guards(self):
+        self.claim()
+        self.user("ravi", staff=True)
+        for action in ["claim", "release"]:
+            self.assertIn(
+                "unavailable", self.post("/issues/1/assignment", action=action).text
+            )
+        self.user("maya")
+        self.assertEqual(
+            403, self.post("/issues/1/assignment", action="claim").status_code
+        )
+        self.assertEqual(400, self.client.get("/issues?scope=mine").status_code)
