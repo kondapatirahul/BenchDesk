@@ -222,6 +222,8 @@ def catalog():
         args.append(category)
     if request.args.get("free") == "1":
         sql += " AND l.id IS NULL AND r.asset IS NULL"
+    if request.args.get("on_loan") == "1":
+        sql += " AND l.id IS NOT NULL"
     sort = request.args.get("sort", "")
     order = {
         "title_desc": " ORDER BY a.title DESC,a.tag",
