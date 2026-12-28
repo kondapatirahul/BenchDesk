@@ -214,7 +214,11 @@ def borrow(asset):
                     (today + timedelta(days=7)).isoformat(),
                 ),
             )
-    except sqlite3.IntegrityError:
+    except sqlite3.IntegrityError as error:
+        if str(error) == "overdue":
+            return back("Return overdue equipment before borrowing again.")
+        if str(error) == "capacity":
+            return back("Three loans already active. Return an item first.")
         return back("Equipment unavailable.")
     return back("Checked out for seven days.")
 
