@@ -350,3 +350,14 @@ def download():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=benchdesk-loans.csv"},
     )
+
+
+@app.after_request
+def private_pages(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    )
+    return response
