@@ -45,7 +45,7 @@ def health():
 
 @app.get("/")
 def index():
-    return render_template("home.html")
+    return render_template("home.html", assets=catalog() if g.user else [])
 
 
 import re
@@ -150,3 +150,23 @@ def asset_fields(form):
             "Check the asset name, category and tag. Tags allow letters, digits and hyphens."
         )
     return tag, title, category
+
+
+@app.post("/assets")
+def add_asset():
+    require(staff=True)
+    try:
+        with db():
+            db().execute(
+                "INSERT INTO assets(tag,title,category) VALUES(?,?,?)",
+                asset_fields(request.form),
+            )
+    except ValueError as error:
+        return back(str(error))
+    except sqlite3.IntegrityError:
+        return back("Tag already registered.")
+    return back("Equipment added.")
+
+
+def catalog():
+    return db().execute("SELECT a.* FROM assets a ORDER BY a.title, a.tag").fetchall()
