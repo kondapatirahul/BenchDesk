@@ -34,6 +34,25 @@
 </div>
 {% else %}
 <h2>Welcome, {{ g.user.name }}</h2>
+{% if g.user.staff %}
+<details class="panel"><summary>Add equipment</summary>
+<form method="post" action="/assets">{{ token() }}
+<label>Asset tag<input required name="tag" maxlength="24" placeholder="CAM-01"></label>
+<label>Equipment name<input required name="title" maxlength="80"></label>
+<label>Category<input required name="category" maxlength="40"></label>
+<button>Add equipment</button></form></details>
+{% endif %}
+<!-- loans -->
+<h2>Equipment <span>· {{ assets|length }}</span></h2>
+<!-- filters -->
+<div class="grid">
+{% for item in assets %}
+<article><small>{{ item.category }} / {{ item.tag }}</small>
+<h3>{{ item.title }}</h3>
+<!-- actions -->
+</article>
+{% else %}<p>No equipment found.</p>{% endfor %}
+</div>
 <!-- dashboard -->
 {% endif %}
 <!-- welcome -->

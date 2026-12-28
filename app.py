@@ -45,7 +45,7 @@ def health():
 
 @app.get("/")
 def index():
-    return render_template("home.html")
+    return render_template("home.html", assets=catalog() if g.user else [])
 
 
 import re
@@ -135,3 +135,38 @@ def login():
 def logout():
     session.clear()
     return redirect("/", code=303)
+
+
+def asset_fields(form):
+    tag = form["tag"].strip().upper()
+    title = form["title"].strip()
+    category = form["category"].strip()
+    if (
+        not re.fullmatch("[A-Z0-9-]{1,24}", tag)
+        or not 1 <= len(title) <= 80
+        or not 1 <= len(category) <= 40
+    ):
+        raise ValueError(
+            "Check the asset name, category and tag. Tags allow letters, digits and hyphens."
+        )
+    return tag, title, category
+
+
+@app.post("/assets")
+def add_asset():
+    require(staff=True)
+    try:
+        with db():
+            db().execute(
+                "INSERT INTO assets(tag,title,category) VALUES(?,?,?)",
+                asset_fields(request.form),
+            )
+    except ValueError as error:
+        return back(str(error))
+    except sqlite3.IntegrityError:
+        return back("Tag already registered.")
+    return back("Equipment added.")
+
+
+def catalog():
+    return db().execute("SELECT a.* FROM assets a ORDER BY a.title, a.tag").fetchall()

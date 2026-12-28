@@ -58,3 +58,20 @@ class Desk(unittest.TestCase):
         self.assertIn(
             b"Invalid", self.post("/login", name="alex", password="wrong").data
         )
+
+    def asset(self, tag="CAM-01", title="Camera"):
+        return self.post("/assets", tag=tag, title=title, category="Media")
+
+    def setup_asset(self):
+        self.user(staff=True)
+        self.asset()
+
+    def test_staff_only(self):
+        self.user()
+        self.assertEqual(self.asset().status_code, 403)
+
+    def test_tags(self):
+        self.setup_asset()
+        self.assertIn(b"already", self.asset("cam-01").data)
+        self.assertIn(b"Check the asset", self.asset("bad tag").data)
+        self.assertIn(b"&lt;b&gt;", self.asset("CAM-02", "<b>").data)
