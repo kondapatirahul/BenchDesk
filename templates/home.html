@@ -104,11 +104,13 @@
 <label>Room<input required maxlength="50" name="room" value="{{ item.room or '' }}"></label>
 <label>Shelf<input maxlength="30" name="shelf" value="{{ item.shelf or '' }}"></label>
 <button>Save location</button></form></details>{% endif %}
+{% if g.user.staff %}<a href="{{ url_for('repairs',tag=item.tag) }}">View repairs</a>{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
 </div>
 <nav class="panel row"><a href="/history">Return history →</a>{% if g.user.staff %}<a href="/loans.csv">Export all loans ↓</a>{% endif %}
+{% if g.user.staff %}<a href="/repairs">Repair history</a>{% endif %}
 <!-- reports --></nav>
 <!-- dashboard -->
 {% endif %}
