@@ -189,6 +189,27 @@ class Kits(unittest.TestCase):
             2, self.scalar("SELECT count(*) FROM loans WHERE returned IS NULL")
         )
 
+    def test_status_action_validation_and_missing_kit(self):
+        self.create()
+
+        response = self.post(
+            "/kits/1/status", action="delete", revision="1"
+        )
+        self.assertEqual(400, response.status_code)
+
+        self.login(2)
+        response = self.post(
+            "/kits/1/status", action="archive", revision="1"
+        )
+        self.assertEqual(403, response.status_code)
+
+        self.login(1)
+        response = self.post(
+            "/kits/999/status", action="archive", revision="1"
+        )
+        self.assertIn("Kit changed", response.text)
+        self.assertEqual(0, self.scalar("SELECT archived FROM kits WHERE id=1"))
+
     def test_restore_revision(self):
         self.create()
         self.post("/kits/1/status", action="archive", revision="1")
