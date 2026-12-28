@@ -248,3 +248,23 @@ def return_item(loan):
     if not receive(loan):
         return back("No open loan found.")
     return back("Return recorded.")
+
+
+@app.post("/repair/<int:asset>")
+def repair(asset):
+    require(staff=True)
+    reason = request.form["reason"].strip()
+    try:
+        with db():
+            db().execute("INSERT INTO repairs VALUES(?,?)", (asset, reason))
+    except sqlite3.IntegrityError:
+        return back("Cannot place hold. Check the reason and availability.")
+    return back("Repair hold placed.")
+
+
+@app.post("/restore/<int:asset>")
+def restore(asset):
+    require(staff=True)
+    with db():
+        count = db().execute("DELETE FROM repairs WHERE asset=?", (asset,)).rowcount
+    return back("Hold cleared." if count else "No hold found.")
