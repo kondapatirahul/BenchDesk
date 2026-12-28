@@ -22,6 +22,27 @@ def notice(message):
     return redirect("/kits", code=303)
 
 
+def revision():
+    value = request.form.get("revision", "")
+    if not value.isascii() or not value.isdecimal() or len(value) > 12:
+        abort(400)
+    return int(value)
+
+
+def replace_parts(conn, kit, version, name, tags):
+    assets = parts(conn, name, tags)
+    changed = conn.execute(
+        """
+        UPDATE kits SET name=?,revision=revision+1 WHERE id=? AND revision=? AND archived=0
+    """,
+        (name, kit, version),
+    )
+    if not changed.rowcount:
+        raise ValueError("Kit changed. Refresh and try again.")
+    conn.execute("DELETE FROM kit_items WHERE kit=?", (kit,))
+    conn.executemany("INSERT INTO kit_items VALUES(?,?)", [(kit, a) for a in assets])
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
