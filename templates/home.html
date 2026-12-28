@@ -144,6 +144,7 @@
 {% if g.user.staff %}<a href="/usage">Usage report</a>{% endif %}
 <a href="/issues">Equipment reports</a>
 <a href="/?watching=1">Watched equipment</a>
+{% if g.user.staff %}<a href="/inspections">Shelf checks</a>{% endif %}
 <!-- reports --></nav>
 <details class="panel"><summary>Change password</summary>
 <form action="/password" method="post">{{ token() }}
