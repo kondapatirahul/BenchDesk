@@ -210,6 +210,13 @@ class Kits(unittest.TestCase):
         self.assertIn("Kit changed", response.text)
         self.assertEqual(0, self.scalar("SELECT archived FROM kits WHERE id=1"))
 
+    def test_archive_list_empty_state(self):
+        self.create()
+        page = self.client.get("/kits/archive")
+        self.assertEqual(200, page.status_code)
+        self.assertIn("No archived kits.", page.text)
+        self.assertNotIn("Studio", page.text)
+
     def test_restore_revision(self):
         self.create()
         self.post("/kits/1/status", action="archive", revision="1")
