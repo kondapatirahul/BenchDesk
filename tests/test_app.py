@@ -638,6 +638,24 @@ class Desk(unittest.TestCase):
         for path in ["/inspections", "/inspections.csv"]:
             self.assertEqual(403, self.client.get(path).status_code)
 
+    def test_inspection_export_empty_csv_headers(self):
+        import csv
+
+        self.user(staff=True)
+
+        response = self.client.get("/inspections.csv")
+
+        self.assertEqual(200, response.status_code)
+        self.assertIn("text/csv", response.content_type)
+        self.assertIn("attachment; filename=inspections.csv",
+                      response.headers["Content-Disposition"])
+        self.assertEqual(
+            ["Tag", "Equipment", "Expected", "Observed",
+             "Inspected UTC", "Inspector", "Outcome"],
+            next(csv.reader(response.text.splitlines())),
+        )
+        self.assertEqual(1, len(response.text.splitlines()))
+
     def test_readonly_backup(self):
         self.inspection()
         path = app.config["DATABASE"].with_name("verified copy.db")
