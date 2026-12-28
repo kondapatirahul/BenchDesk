@@ -623,7 +623,9 @@ def issues():
         abort(400)
     rows = db().execute(
         """
-        SELECT i.*,o.name AS handler,a.title,a.tag,u.name AS author FROM issues i
+        SELECT i.*,o.name AS handler,
+        EXISTS(SELECT 1 FROM repairs WHERE asset=i.asset) AS held,
+        EXISTS(SELECT 1 FROM loans WHERE asset=i.asset AND returned IS NULL) AS borrowed,a.title,a.tag,u.name AS author FROM issues i
         JOIN assets a ON a.id=i.asset JOIN users u ON u.id=i.reporter
         LEFT JOIN users o ON o.id=i.owner
         WHERE (i.reporter=:member OR :staff=1) AND """

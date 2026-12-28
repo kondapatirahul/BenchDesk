@@ -22,6 +22,8 @@
 <details><summary>Resolve report</summary><form action="/issues/{{ row.id }}/close" method="post">{{ csrf() }}
 <label>Resolution visible to the reporter<textarea required minlength="5" maxlength="500" name="resolution"></textarea></label>
 <button>Close report</button></form></details>{% endif %}
+{% if row.held %}<p>Equipment under repair</p>
+{% elif row.borrowed %}<p>Equipment on loan</p>{% endif %}
 <!-- controls -->
 </article>
 {% else %}<p>No reports found.</p>{% endfor %}
