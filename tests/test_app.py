@@ -897,6 +897,94 @@ class Desk(unittest.TestCase):
             self.client.get("/?overdue_only=1&due_today=1").text,
         )
 
+    def test_loan_due_date_sorting(self):
+        import re
+        from datetime import date, timedelta
+
+        def loan_tags(html):
+            return re.findall(
+                r'<div class="panel row"><strong>[^<]+ · ([^<]+)</strong>', html
+            )
+
+        today = date.today()
+        d = lambda offset: (today + timedelta(days=offset)).isoformat()
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("nina", "test-pass-123", False)  # id=2
+
+        for tag in ("L-01", "L-02", "L-03", "L-04", "L-05"):
+            self.post("/assets", tag=tag, title=f"Item {tag}", category="Lab")
+
+        # IDs 1..5: equal due dates on today (2, 3) and future (4, 5) verify ID ASC tie-breaker.
+        with app.app_context(), db():
+            rows = [
+                (1, 1, d(-9), d(-2), None),  # overdue
+                (2, 1, d(-7), d(0), None),   # due today, id 2
+                (3, 2, d(-7), d(0), None),   # due today, id 3
+                (4, 2, d(-3), d(5), None),   # future, id 4
+                (5, 1, d(-2), d(5), None),   # future, id 5
+            ]
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                rows,
+            )
+
+        # Default and untrusted sort values preserve earliest-first with ID ASC tie-breaker.
+        expected_asc = ["L-01", "L-02", "L-03", "L-04", "L-05"]
+        default_html = self.client.get("/").text
+        self.assertEqual(loan_tags(default_html), expected_asc)
+        self.assertNotIn("Show all loans", default_html)
+        bad_sort_html = self.client.get("/?loan_sort=due;DROP%20TABLE%20loans--").text
+        self.assertEqual(loan_tags(bad_sort_html), expected_asc)
+        self.assertNotIn('value="due_desc" selected', bad_sort_html)
+
+        # Latest-first sorts due DESC with loan ID ASC tie-breaker.
+        desc_html = self.client.get("/?loan_sort=due_desc").text
+        self.assertEqual(
+            loan_tags(desc_html), ["L-04", "L-05", "L-02", "L-03", "L-01"]
+        )
+        self.assertIn('value="due_desc" selected', desc_html)
+        self.assertIn(
+            '<a href="/" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>',
+            desc_html,
+        )
+
+        # Works with Overdue Only + Due Today filters and preserves catalog params.
+        combined_html = self.client.get(
+            "/?overdue_only=1&due_today=1&loan_sort=due_desc&q=Item&sort=title_desc"
+        ).text
+        self.assertEqual(loan_tags(combined_html), ["L-02", "L-03", "L-01"])
+        self.assertIn('<input type="hidden" name="loan_sort" value="due_desc">', combined_html)
+        self.assertIn('<input type="hidden" name="overdue_only" value="1">', combined_html)
+        self.assertIn('<input type="hidden" name="due_today" value="1">', combined_html)
+        self.assertIn('<input type="hidden" name="q" value="Item">', combined_html)
+        self.assertIn('<input type="hidden" name="sort" value="title_desc">', combined_html)
+
+        # Show all loans resets loan_sort and status filters while keeping catalog params.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>',
+            combined_html,
+        )
+        self.assertIsNotNone(match)
+        reset_href = match.group(1).replace("&amp;", "&")
+        self.assertNotIn("loan_sort", reset_href)
+        self.assertNotIn("overdue_only", reset_href)
+        self.assertNotIn("due_today", reset_href)
+        self.assertIn("q=Item", reset_href)
+        self.assertIn("sort=title_desc", reset_href)
+        reset_html = self.client.get(reset_href).text
+        self.assertEqual(loan_tags(reset_html), expected_asc)
+        self.assertIn('value="title_desc" selected', reset_html)
+
+        # Member permissions preserved under latest-first sorting.
+        self.post("/login", name="nina", password="test-pass-123")
+        nina_html = self.client.get("/?loan_sort=due_desc").text
+        self.assertEqual(loan_tags(nina_html), ["L-04", "L-03"])
+        self.assertNotIn("alex", nina_html)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")

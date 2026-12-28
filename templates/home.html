@@ -62,11 +62,14 @@
 </div>
 {% endif %}
 <form class="panel row" method="get">
-{% for key, value in request.args.items(multi=True) if key not in ('overdue_only', 'due_today') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% for key, value in request.args.items(multi=True) if key not in ('overdue_only', 'due_today', 'loan_sort') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
 <label><input type="checkbox" name="overdue_only" value="1" {% if overdue_only %}checked{% endif %}> Overdue Only</label>
 <label><input type="checkbox" name="due_today" value="1" {% if due_today %}checked{% endif %}> Due Today</label>
+<label>Sort<select name="loan_sort"><option value="">Due Date: Earliest First</option>
+<option value="due_desc" {% if loan_sort=='due_desc' %}selected{% endif %}>Due Date: Latest First</option>
+</select></label>
 <button>Apply</button>
-{% if overdue_only or due_today %}<a href="{{ reset_loans_url }}" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>{% endif %}
+{% if overdue_only or due_today or loan_sort %}<a href="{{ reset_loans_url }}" class="clear-filters" aria-label="Reset loan filters">Show all loans</a>{% endif %}
 </form>
 {% for loan in shown_loans %}
 <div class="panel row"><strong>{{ loan.title }} · {{ loan.tag }}</strong>
@@ -98,6 +101,7 @@
 <form class="panel row" method="get">
 {% if overdue_only %}<input type="hidden" name="overdue_only" value="1">{% endif %}
 {% if due_today %}<input type="hidden" name="due_today" value="1">{% endif %}
+{% if loan_sort %}<input type="hidden" name="loan_sort" value="{{ loan_sort }}">{% endif %}
 <label>Search<input name="q" placeholder="Name or tag" value="{{ request.args.get('q','') }}"></label>
 <label>Category<select name="category"><option value="">All categories</option>
 {% for row in categories %}<option {% if request.args.get('category')==row.category %}selected{% endif %}>{{ row.category }}</option>{% endfor %}
