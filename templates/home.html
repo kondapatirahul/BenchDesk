@@ -65,6 +65,10 @@
 </div>
 {% else %}<p>No active loans.</p>{% endfor %}
 <!-- loans -->
+{% set mine=loans|selectattr('borrower','equalto',g.user.id)|list %}
+{% set blocked=mine|selectattr('status','equalto','Overdue')|list|length > 0 %}
+<p class="notice">Your borrowing limit · {{ mine|length }} of 3 in use.
+{% if blocked %}Return overdue items to borrow again.{% elif mine|length>=3 %}Return an item to free a slot.{% endif %}</p>
 <h2>Equipment <span>· {{ assets|length }}</span></h2>
 <form class="panel row" method="get">
 <label>Search<input name="q" placeholder="Name or tag" value="{{ request.args.get('q','') }}"></label>
@@ -84,6 +88,7 @@
 {% if g.user.staff %}<p>{{ item.reason }}</p>
 <form method="post" action="/restore/{{ item.id }}">{{ token() }}<button>Clear hold</button></form>{% endif %}
 {% elif item.loan %}<span class="badge">On loan</span>
+{% elif blocked or mine|length>=3 %}<span class="badge">Available · checkout paused</span>
 {% else %}<form method="post" action="/borrow/{{ item.id }}">{{ token() }}<button>Borrow · 7 days</button></form>{% endif %}
 {% if g.user.staff and not item.loan and not item.reason %}
 <details><summary>Place repair hold</summary>
