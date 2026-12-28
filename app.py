@@ -29,12 +29,12 @@ def db():
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 5:
+        if version > 6:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 5:
+        if version < 6:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=5;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=6;\nCOMMIT;"
             )
     return g.conn
 
@@ -886,3 +886,8 @@ def verify_backup(source):
     except (sqlite3.Error, OSError, ValueError) as error:
         raise click.ClickException(str(error)) from error
     click.echo(f"Backup verified. Schema version {version}.")
+
+
+from kits import install as install_kits
+
+install_kits(app, db, require, spreadsheet_cell)

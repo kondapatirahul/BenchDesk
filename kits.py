@@ -1,0 +1,53 @@
+import sqlite3
+from flask import g, request, render_template, flash, redirect, abort
+
+
+def parts(conn, name, tags):
+    if not 2 <= len(name) <= 60:
+        raise ValueError("Choose a name with 2–60 characters.")
+    codes = [code.strip().upper() for code in tags.split(",")]
+    if len(codes) not in (2, 3) or len(set(codes)) != len(codes) or not all(codes):
+        raise ValueError("Enter two or three distinct asset tags.")
+    found = []
+    for code in codes:
+        row = conn.execute("SELECT id FROM assets WHERE tag=?", (code,)).fetchone()
+        if row is None:
+            raise ValueError("Unknown asset tag: " + code)
+        found.append(row[0])
+    return found
+
+
+def notice(message):
+    flash(message)
+    return redirect("/kits", code=303)
+
+
+def install(app, db, require, spreadsheet_cell):
+    @app.get("/kits")
+    def kits():
+        require()
+        rows = db().execute("""
+            SELECT k.*,a.tag,a.title FROM kits k JOIN kit_items p ON p.kit=k.id
+            JOIN assets a ON a.id=p.asset WHERE k.archived=0
+            ORDER BY k.name,a.tag
+        """)
+        return render_template("kits.html", rows=rows)
+
+    @app.post("/kits")
+    def create_kit():
+        require(staff=True)
+        name = request.form["name"].strip()
+        try:
+            with db() as conn:
+                assets = parts(conn, name, request.form["tags"])
+                kit = conn.execute(
+                    "INSERT INTO kits(name) VALUES(?)", (name,)
+                ).lastrowid
+                conn.executemany(
+                    "INSERT INTO kit_items VALUES(?,?)", [(kit, a) for a in assets]
+                )
+        except ValueError as error:
+            return notice(str(error))
+        except sqlite3.IntegrityError:
+            return notice("That kit name is in use.")
+        return notice("Kit created.")
