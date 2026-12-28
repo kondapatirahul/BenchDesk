@@ -170,3 +170,24 @@ class Kits(unittest.TestCase):
         self.assertEqual(1, self.scalar("SELECT COUNT(*) FROM extensions"))
         self.login(1)
         self.assertEqual(403, self.post("/kits/receipts/1/renew").status_code)
+
+    def test_archive_with_loans(self):
+        self.borrow()
+        self.assertEqual(403, self.client.get("/kits/archive").status_code)
+        self.login(1)
+        self.post("/kits/1/status", action="archive", revision="1")
+        self.assertIn("Studio", self.client.get("/kits/archive").text)
+        self.login(2)
+        self.assertIn("No kits", self.client.get("/kits").text)
+        self.assertIn("Studio", self.client.get("/kits/receipts/1").text)
+        self.assertEqual(
+            2, self.scalar("SELECT count(*) FROM loans WHERE returned IS NULL")
+        )
+
+    def test_restore_revision(self):
+        self.create()
+        self.post("/kits/1/status", action="archive", revision="1")
+        self.assertIn("Kit changed", self.post("/kits/1/borrow", revision="2").text)
+        self.post("/kits/1/status", action="restore", revision="2")
+        self.assertIn("Kit changed", self.post("/kits/1/borrow", revision="1").text)
+        self.assertIn("Kit checked out", self.post("/kits/1/borrow", revision="3").text)
