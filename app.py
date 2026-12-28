@@ -445,3 +445,14 @@ def repairs():
         (tag, tag),
     )
     return render_template("repairs.html", rows=rows, tag=tag)
+
+
+def inventory_summary():
+    return db().execute("""
+        SELECT a.category, COUNT(*) AS total,
+          COUNT(l.id) AS borrowed, COUNT(r.asset) AS repairs,
+          COUNT(*)-COUNT(l.id)-COUNT(r.asset) AS available
+        FROM assets a LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
+        LEFT JOIN repairs r ON r.asset=a.id
+        GROUP BY a.category ORDER BY a.category
+    """).fetchall()
