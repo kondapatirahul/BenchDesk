@@ -628,6 +628,16 @@ class Desk(unittest.TestCase):
         self.assertIn("No matching", self.client.get("/inspections?flagged=1").text)
         self.assertIn("Matched", self.client.get("/inspections").text)
 
+    def test_flagged_inspections_exclude_active_loans(self):
+        self.checkout()
+
+        all_rows = self.client.get("/inspections")
+        flagged_rows = self.client.get("/inspections?flagged=1")
+
+        self.assertIn("On loan", all_rows.text)
+        self.assertNotIn("CAM-01", flagged_rows.text)
+        self.assertIn("No matching", flagged_rows.text)
+
     def test_inspection_csv_quotes_comma_containing_rooms(self):
         import csv
 
