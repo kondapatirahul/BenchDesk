@@ -90,3 +90,14 @@ class Desk(unittest.TestCase):
         page = self.user("sara").data
         self.assertNotIn(b"alex", page)
         self.assertIn(b"No active loans", page)
+
+    def test_return(self):
+        self.checkout()
+        self.assertIn(b"Return recorded", self.post("/receive/1").data)
+        self.assertIn(b"No open loan", self.post("/receive/1").data)
+        self.assertIn(b"Checked out", self.post("/borrow/1").data)
+
+    def test_false_return(self):
+        self.checkout()
+        self.user("mira")
+        self.assertEqual(self.post("/receive/1").status_code, 403)
