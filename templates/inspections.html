@@ -3,13 +3,17 @@
 {% block content %}
 <p>Latest inspection for each asset. Expected rooms reflect assignments at inspection time.</p>
 <nav class="panel row"><strong>{{ rows|length }} items</strong>
-{% if flagged %}<a href="/inspections">Show all</a>{% else %}<a href="?flagged=1">Needs review</a>{% endif %}
+{% if flagged %}<a href="{{ url_for('inspections', q=q or None) }}">Show all</a>{% else %}<a href="{{ url_for('inspections', flagged=1, q=q or None) }}">Needs review</a>{% endif %}
 <a href="/inspections.csv">Export all checks</a></nav>
+<form class="panel row" method="get">
+{% if flagged %}<input type="hidden" name="flagged" value="1">{% endif %}
+<label>Equipment<input name="q" value="{{ q }}" placeholder="Tag or title"></label>
+<button>Search</button><a href="{{ url_for('inspections') }}" class="clear-filters" aria-label="Clear inspection search">Clear Search</a></form>
 {% for row in rows %}
 <article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
 <a href="{{ url_for('index',q=row.tag) }}">Open catalog</a>
 <span class="badge">{{ row.outcome }}</span>
 {% if row.inspected %}<p>Expected {{ row.expected or 'unassigned' }} · Found {{ row.observed }}</p>
 <p>{{ row.name }} · {{ row.inspected }} UTC</p>{% endif %}</article>
-{% else %}<p>No matching equipment.</p>{% endfor %}
+{% else %}<p>{% if q %}No matching equipment for "{{ q }}".{% else %}No matching equipment.{% endif %}</p>{% endfor %}
 {% endblock %}
