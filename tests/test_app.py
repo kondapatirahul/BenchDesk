@@ -432,6 +432,20 @@ class Desk(unittest.TestCase):
         with closing(sqlite3.connect(target)) as copy:
             self.assertIsNone(copy.execute("SELECT returned FROM loans").fetchone()[0])
 
+    def test_backup_cli_preserves_existing_destination(self):
+        self.checkout()
+        target = app.config["DATABASE"].with_name("existing-backup.sqlite3")
+        original = b"Keep this existing backup unchanged"
+        target.write_bytes(original)
+
+        result = app.test_cli_runner().invoke(
+            args=["backup", str(target)]
+        )
+
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("Destination already exists", result.output)
+        self.assertEqual(original, target.read_bytes())
+
     def test_bad_backup(self):
         from snapshots import snapshot
 
