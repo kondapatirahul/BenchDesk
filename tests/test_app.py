@@ -309,3 +309,35 @@ class Desk(unittest.TestCase):
         self.post("/receive/1")
         self.post("/login", name="alex", password="test-pass-123")
         self.assertNotIn("VEVENT", self.client.get("/returns.ics").text)
+
+    def test_password_rotation(self):
+        self.user()
+        other = app.test_client()
+        with self.client.session_transaction() as first, other.session_transaction() as second:
+            second.update(first)
+        self.assertIn("Welcome", other.get("/").text)
+        new = "new-pass-123"
+        self.assertIn(
+            "Password changed",
+            self.post("/password", current="test-pass-123", new=new, confirm=new).text,
+        )
+        self.assertNotIn("Welcome", other.get("/").text)
+        self.assertIn(
+            "Invalid", self.post("/login", name="alex", password="test-pass-123").text
+        )
+        self.assertIn("Welcome", self.post("/login", name="alex", password=new).text)
+
+    def test_reject_change(self):
+        self.user()
+        self.assertIn(
+            "incorrect",
+            self.post(
+                "/password", current="wrong", new="long-value", confirm="long-value"
+            ).text,
+        )
+        self.assertIn(
+            "different",
+            self.post(
+                "/password", current="test-pass-123", new="abc", confirm="abc"
+            ).text,
+        )
