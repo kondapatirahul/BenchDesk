@@ -588,6 +588,101 @@ class Desk(unittest.TestCase):
         )
         self.assertNotIn("alex", member_html)
 
+    def test_catalog_missing_location_filter(self):
+        import re
+
+        def catalog_items(query=""):
+            html = self.client.get("/" + query).text
+            return re.findall(
+                r"<small>([^<]+) / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
+            )
+
+        self.user(staff=True)
+        self.post("/assets", tag="N-01", title="No Room", category="Lab")
+        self.post("/assets", tag="S-01", title="Spaces Room", category="Lab")
+        self.post("/assets", tag="T-01", title="Tab Room", category="Media")
+        self.post("/assets", tag="P-01", title="Populated", category="Lab")
+        self.post("/assets", tag="R-01", title="Room Only", category="Media")
+
+        # Insert whitespace-only rooms directly to bypass form .strip().
+        with app.app_context(), db():
+            db().execute(
+                "INSERT INTO locations(asset,room,shelf) VALUES(2,'   ','A1')"
+            )
+            db().execute(
+                "INSERT INTO locations(asset,room,shelf) VALUES(3,'\t\n\r ','B2')"
+            )
+        self.post("/location/4", room="Lab A", shelf="Shelf 1")
+        self.post("/location/5", room="Lab B", shelf="")
+
+        missing_html = self.client.get("/?missing_location=1").text
+        self.assertRegex(
+            missing_html,
+            r'<input type="checkbox" name="missing_location" value="1"\s*checked\s*>',
+        )
+        # Missing row, spaces-only room, and tabs/newlines-only room appear once each.
+        self.assertEqual(
+            catalog_items("?missing_location=1"),
+            [
+                ("Lab", "N-01", "No Room"),
+                ("Lab", "S-01", "Spaces Room"),
+                ("Media", "T-01", "Tab Room"),
+            ],
+        )
+
+        # Sorting works with missing_location=1.
+        self.assertEqual(
+            catalog_items("?missing_location=1&sort=title_desc"),
+            [
+                ("Media", "T-01", "Tab Room"),
+                ("Lab", "S-01", "Spaces Room"),
+                ("Lab", "N-01", "No Room"),
+            ],
+        )
+        self.assertEqual(
+            catalog_items("?missing_location=1&sort=category_asc"),
+            [
+                ("Lab", "N-01", "No Room"),
+                ("Lab", "S-01", "Spaces Room"),
+                ("Media", "T-01", "Tab Room"),
+            ],
+        )
+
+        # Combine with q, category, on_loan, free, saved, watching, and room.
+        self.post("/borrow/1")  # N-01 on loan
+        self.post("/favorites/1", action="save")
+        self.post("/watch/1", action="start")
+        self.assertEqual(
+            catalog_items(
+                "?missing_location=1&q=no&category=Lab&on_loan=1&saved=1&watching=1"
+            ),
+            [("Lab", "N-01", "No Room")],
+        )
+        self.assertEqual(
+            catalog_items("?missing_location=1&free=1"),
+            [
+                ("Lab", "S-01", "Spaces Room"),
+                ("Media", "T-01", "Tab Room"),
+            ],
+        )
+        self.assertEqual(catalog_items("?missing_location=1&room=Lab+A"), [])
+
+        # Clear Filters resets missing_location=1 and restores all 5 items.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear all catalog filters">Clear Filters</a>',
+            missing_html,
+        )
+        self.assertIsNotNone(match)
+        cleared_html = self.client.get(match.group(1)).text
+        self.assertRegex(
+            cleared_html,
+            r'<input type="checkbox" name="missing_location" value="1"\s*>',
+        )
+        self.assertEqual(len(catalog_items()), 5)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")
