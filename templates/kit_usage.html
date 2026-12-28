@@ -1,0 +1,11 @@
+{% extends "desk.html" %}
+{% block title %}Kit circulation{% endblock %}
+{% block content %}
+<nav class="panel row"><a href="/kits">Kit catalog</a><!-- download --></nav>
+<p>All checkouts grouped under each kit’s current name.</p>
+<div class="grid">{% for row in rows %}
+<article><small>{{ row.status }}</small><h2>{{ row.name }}</h2>
+<p>Checkouts · {{ row.batches }}<br>Distinct borrowers · {{ row.borrowers }}</p>
+<p>Open checkouts · {{ row.open_batches }}<br>Outstanding pieces · {{ row.outstanding }} of {{ row.issued }} issued</p>
+</article>{% else %}<p>No kits recorded.</p>{% endfor %}</div>
+{% endblock %}

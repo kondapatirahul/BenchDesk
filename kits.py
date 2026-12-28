@@ -306,3 +306,8 @@ def install(app, db, require, spreadsheet_cell):
             WHERE k.archived=1 GROUP BY k.id ORDER BY k.name
         """)
         return render_template("archived.html", rows=rows)
+
+    @app.get("/kits/usage")
+    def kit_usage():
+        require(staff=True)
+        return render_template("kit_usage.html", rows=circulation(db()))
