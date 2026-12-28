@@ -692,6 +692,16 @@ class Desk(unittest.TestCase):
         self.assertIn("Schema version 7", result.output)
         self.assertEqual(before, path.read_bytes())
 
+    def test_verify_backup_rejects_non_database_file(self):
+        path = app.config["DATABASE"].with_name("invalid-backup.db")
+        path.write_bytes(b"This is not a SQLite database")
+
+        runner = app.test_cli_runner()
+        result = runner.invoke(args=["verify-backup", str(path)])
+
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("file is not a database", result.output)
+
     def test_incomplete_schema(self):
         self.setup_asset()
         with app.app_context(), db():
