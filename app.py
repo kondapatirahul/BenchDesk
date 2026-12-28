@@ -360,7 +360,7 @@ def due_status(due, today):
     return "On schedule"
 
 
-def completed(before, tag=""):
+def completed(before, tag="", from_date=None, to_date=None):
     query = tag.strip().casefold()
     sql = """
         SELECT l.id,a.title,a.tag,u.name,l.issued,l.due,l.returned
@@ -372,11 +372,27 @@ def completed(before, tag=""):
     if query:
         sql += " AND instr(unicode_casefold(a.tag),?)"
         args.append(query)
+    if from_date:
+        sql += " AND l.returned>=?"
+        args.append(from_date)
+    if to_date:
+        sql += " AND l.returned<=?"
+        args.append(to_date)
     return (
         db()
         .execute(sql + " ORDER BY l.returned DESC,l.id DESC LIMIT 21", args)
         .fetchall()
     )
+
+
+def parse_history_date(value):
+    text = value.strip()
+    if not text:
+        return None, False
+    try:
+        return date.fromisoformat(text).isoformat(), False
+    except ValueError:
+        return None, True
 
 
 @app.get("/history")
@@ -390,9 +406,22 @@ def history():
     except ValueError:
         abort(400)
     tag = request.args.get("tag", "").strip()
-    rows = completed((day.isoformat(), key), tag)
+    from_date, bad_from = parse_history_date(request.args.get("from_date", ""))
+    to_date, bad_to = parse_history_date(request.args.get("to_date", ""))
+    date_error = (
+        "Invalid date ignored. Enter dates in YYYY-MM-DD format."
+        if bad_from or bad_to
+        else None
+    )
+    rows = completed((day.isoformat(), key), tag, from_date, to_date)
     return render_template(
-        "history.html", rows=rows[:20], more=len(rows) > 20, tag=tag
+        "history.html",
+        rows=rows[:20],
+        more=len(rows) > 20,
+        tag=tag,
+        from_date=from_date or "",
+        to_date=to_date or "",
+        date_error=date_error,
     )
 
 

@@ -5,12 +5,15 @@
 <main><h1>Return history</h1>
 <form class="row panel" method="get">
 <label>Equipment tag<input name="tag" value="{{ tag }}" placeholder="CAM-01"></label>
-<button>Search</button><a href="{{ url_for('history') }}" class="clear-filters" aria-label="Clear return history search">Clear Search</a></form>
+<label>From Date<input type="date" name="from_date" value="{{ from_date }}"></label>
+<label>To Date<input type="date" name="to_date" value="{{ to_date }}"></label>
+<button>Search</button><a href="{{ url_for('history') }}" class="clear-filters" aria-label="Clear return history filters">Clear Filters</a></form>
+{% if date_error %}<p class="notice" role="status">{{ date_error }}</p>{% endif %}
 {% for row in rows %}
 <article class="panel"><strong>{{ row.title }} · {{ row.tag }}</strong>
 {% if g.user.staff %} · {{ row.name }}{% endif %}
 <p>Borrowed {{ row.issued }} · Due {{ row.due }}<br>Returned {{ row.returned }}
 <span class="{{ 'late' if row.returned > row.due else 'badge' }}">{{ 'Late return' if row.returned > row.due else 'On time' }}</span></p></article>
-{% else %}<p>{% if tag %}No returned loans matching tag "{{ tag }}".{% else %}No completed loans.{% endif %}</p>{% endfor %}
-{% if more %}<a href="{{ url_for('history',day=rows[-1].returned,key=rows[-1].id,tag=tag or None) }}">Older returns →</a>{% endif %}
+{% else %}<p>{% if tag and (from_date or to_date) %}No returned loans matching tag "{{ tag }}" in the selected date range.{% elif tag %}No returned loans matching tag "{{ tag }}".{% elif from_date or to_date %}No returned loans in the selected date range.{% else %}No completed loans.{% endif %}</p>{% endfor %}
+{% if more %}<a href="{{ url_for('history',day=rows[-1].returned,key=rows[-1].id,tag=tag or None,from_date=from_date or None,to_date=to_date or None) }}">Older returns →</a>{% endif %}
 </main></body></html>
