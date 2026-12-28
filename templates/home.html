@@ -7,15 +7,35 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header><strong><span>▦</span> BenchDesk</strong><!-- account --></header>
+<header><strong><span>▦</span> BenchDesk</strong>{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% if g.user %}
+<form action="/logout" method="post">{{ token() }} {{ g.user.name }} · {{ 'Staff' if g.user.staff else 'Member' }} <button>Sign out</button></form>
+{% endif %}
+<!-- account --></header>
 <main>
+{% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 <!-- alerts -->
+{% if not g.user %}
 <!-- start -->
 <section class="hero">
 <small>CAMPUS EQUIPMENT LIBRARY</small>
 <h1>Borrow the tools.<br>Build your idea.</h1>
 <p>Check what’s available in the lab and keep track of your returns.</p>
 </section>
+<div class="grid">
+{% for action,title in [('login','Sign in'), ('register','Create account')] %}
+<form method="post" action="/{{ action }}" class="panel">
+{{ token() }}<h2>{{ title }}</h2>
+<label>Username<input name="name" autocomplete="username" required maxlength="32"></label>
+<label>Password<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="{{ 'new-password' if action=='register' else 'current-password' }}"></label>
+<button>{{ title }}</button>
+</form>
+{% endfor %}
+</div>
+{% else %}
+<h2>Welcome, {{ g.user.name }}</h2>
+<!-- dashboard -->
+{% endif %}
 <!-- welcome -->
 <!-- end -->
 </main>
