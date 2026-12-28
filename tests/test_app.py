@@ -628,6 +628,22 @@ class Desk(unittest.TestCase):
         self.assertIn("No matching", self.client.get("/inspections?flagged=1").text)
         self.assertIn("Matched", self.client.get("/inspections").text)
 
+    def test_inspection_csv_quotes_comma_containing_rooms(self):
+        import csv
+
+        self.setup_asset()
+        self.post("/location/1", room="West, North")
+        self.post("/inspect/1", room="South, East")
+
+        response = self.client.get("/inspections.csv")
+        rows = list(csv.reader(response.text.splitlines()))
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(2, len(rows))
+        self.assertEqual(7, len(rows[1]))
+        self.assertEqual("West, North", rows[1][2])
+        self.assertEqual("South, East", rows[1][3])
+
     def test_inspection_download(self):
         self.setup_asset()
         self.post("/inspect/1", room="=bad")
