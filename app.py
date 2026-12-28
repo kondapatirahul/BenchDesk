@@ -169,4 +169,10 @@ def add_asset():
 
 
 def catalog():
-    return db().execute("SELECT a.* FROM assets a ORDER BY a.title, a.tag").fetchall()
+    return (
+        db()
+        .execute(
+            "SELECT a.*, l.id AS loan FROM assets a LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL ORDER BY a.title, a.tag"
+        )
+        .fetchall()
+    )
