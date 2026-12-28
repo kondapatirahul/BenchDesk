@@ -442,6 +442,18 @@ class Desk(unittest.TestCase):
             snapshot(path, target)
         self.assertFalse(target.exists())
 
+    def test_backup_rejects_missing_destination_directory(self):
+        from snapshots import snapshot
+
+        self.checkout()
+        target = app.config["DATABASE"].with_name("missing-backup-dir") / "copy.sqlite3"
+
+        with self.assertRaises(FileNotFoundError):
+            snapshot(app.config["DATABASE"], target)
+
+        self.assertFalse(target.parent.exists())
+        self.assertFalse(target.exists())
+
     def test_database_upgrade(self):
         import sqlite3
         from contextlib import closing
