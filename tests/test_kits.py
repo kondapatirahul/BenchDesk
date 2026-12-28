@@ -57,3 +57,16 @@ class Kits(unittest.TestCase):
         self.assertEqual(0, self.scalar("SELECT count(*) FROM kits"))
         self.login(2)
         self.assertEqual(403, self.create().status_code)
+
+    def test_stale_edit(self):
+        self.create()
+        data = dict(name="Interview", tags="MIC,ST", revision="1")
+        self.assertIn("Kit updated", self.post("/kits/1/edit", **data).text)
+        self.assertIn("Kit changed", self.post("/kits/1/edit", **data).text)
+        self.assertEqual(2, self.scalar("SELECT revision FROM kits"))
+
+    def test_edit_rollback(self):
+        self.create()
+        self.post("/kits/1/edit", name="Broken", tags="MIC,XYZ", revision="1")
+        self.assertEqual("Studio", self.scalar("SELECT name FROM kits"))
+        self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM kit_items"))
