@@ -217,6 +217,18 @@ class Kits(unittest.TestCase):
         self.assertIn("No archived kits.", page.text)
         self.assertNotIn("Studio", page.text)
 
+    def test_archived_list_order_and_piece_counts(self):
+        self.create()
+        self.post("/kits", name="Field", tags="ST,SD")
+
+        self.post("/kits/1/status", action="archive", revision="1")
+        self.post("/kits/2/status", action="archive", revision="1")
+
+        page = self.client.get("/kits/archive")
+        self.assertEqual(200, page.status_code)
+        self.assertLess(page.text.index("Field"), page.text.index("Studio"))
+        self.assertEqual(2, page.text.count("2 pieces"))
+
     def test_restore_revision(self):
         self.create()
         self.post("/kits/1/status", action="archive", revision="1")
