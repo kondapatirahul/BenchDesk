@@ -72,3 +72,21 @@ CREATE TABLE IF NOT EXISTS locations (
  shelf TEXT NOT NULL CHECK(length(shelf)<=30)
 );
 CREATE INDEX IF NOT EXISTS room_lookup ON locations(room,asset);
+
+CREATE TABLE IF NOT EXISTS repair_log (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ note TEXT NOT NULL,
+ opened TEXT,
+ closed TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS open_repair ON repair_log(asset) WHERE closed IS NULL;
+INSERT OR IGNORE INTO repair_log(asset,note) SELECT asset,reason FROM repairs;
+CREATE TRIGGER IF NOT EXISTS record_hold AFTER INSERT ON repairs
+BEGIN
+ INSERT INTO repair_log(asset,note,opened) VALUES(NEW.asset,NEW.reason,CURRENT_TIMESTAMP);
+END;
+CREATE TRIGGER IF NOT EXISTS record_release AFTER DELETE ON repairs
+BEGIN
+ UPDATE repair_log SET closed=CURRENT_TIMESTAMP WHERE asset=OLD.asset AND closed IS NULL;
+END;
