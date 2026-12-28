@@ -119,3 +119,13 @@ CREATE TABLE IF NOT EXISTS watches (
  PRIMARY KEY(member,asset)
 );
 CREATE INDEX IF NOT EXISTS asset_watchers ON watches(asset);
+
+CREATE TABLE IF NOT EXISTS inspections (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ inspector INTEGER NOT NULL REFERENCES users(id),
+ expected TEXT,
+ observed TEXT NOT NULL CHECK(length(observed) BETWEEN 1 AND 50),
+ inspected TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS recent_inspection ON inspections(asset,id DESC);
