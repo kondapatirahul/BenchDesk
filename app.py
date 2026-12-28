@@ -218,7 +218,7 @@ def borrow(asset):
 
 
 def active():
-    return (
+    rows = (
         db()
         .execute(
             """
@@ -231,6 +231,8 @@ def active():
         )
         .fetchall()
     )
+    today = date.today()
+    return [dict(row, status=due_status(row["due"], today)) for row in rows]
 
 
 def receive(loan):
@@ -268,3 +270,14 @@ def restore(asset):
     with db():
         count = db().execute("DELETE FROM repairs WHERE asset=?", (asset,)).rowcount
     return back("Hold cleared." if count else "No hold found.")
+
+
+def due_status(due, today):
+    days = (date.fromisoformat(due) - today).days
+    if days < 0:
+        return "Overdue"
+    if days == 0:
+        return "Due today"
+    if days == 1:
+        return "Due tomorrow"
+    return "On schedule"
