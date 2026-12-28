@@ -344,6 +344,18 @@ class Desk(unittest.TestCase):
         self.assertNotIn("BEGIN:VEVENT", text)
         self.assertNotIn("SUMMARY:", text)
 
+    def test_personal_calendar_download_headers(self):
+        self.checkout()
+        response = self.client.get("/returns.ics")
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("text/calendar; charset=utf-8", response.content_type)
+        self.assertEqual(
+            "attachment; filename=returns.ics",
+            response.headers.get("Content-Disposition"),
+        )
+        self.assertTrue(response.data.startswith(b"BEGIN:VCALENDAR\r\n"))
+
     def test_personal_calendar(self):
         self.checkout()
         self.assertIn("CAM-01", self.client.get("/returns.ics").text)
