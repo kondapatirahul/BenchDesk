@@ -101,3 +101,13 @@ class Desk(unittest.TestCase):
         self.checkout()
         self.user("mira")
         self.assertEqual(self.post("/receive/1").status_code, 403)
+
+    def test_search(self):
+        self.setup_asset()
+        self.assertIn(b"Camera", self.client.get("/?q=cam-0&category=Media").data)
+        for query in ["q=%25", "category=Books", "q=tripod"]:
+            self.assertIn(b"No equipment", self.client.get("/?" + query).data)
+
+    def test_available(self):
+        self.checkout()
+        self.assertIn(b"No equipment", self.client.get("/?free=1").data)
