@@ -29,12 +29,12 @@ def db():
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 3:
+        if version > 4:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 3:
+        if version < 4:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=3;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=4;\nCOMMIT;"
             )
     return g.conn
 
@@ -197,11 +197,13 @@ def add_asset():
 def catalog():
     query = request.args.get("q", "").strip().lower()
     sql = """
-        SELECT a.*, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
+        SELECT a.*, w.member AS watching, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN watches w ON w.asset=a.id AND w.member=? LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
-    args = [g.user["id"], query, query]
+    args = [g.user["id"], g.user["id"], query, query]
+    if request.args.get("watching") == "1":
+        sql += " AND w.member IS NOT NULL"
     if request.args.get("saved") == "1":
         sql += " AND f.member IS NOT NULL"
     room = request.args.get("room", "").strip()
@@ -725,3 +727,32 @@ def repeated_faults():
         GROUP BY a.id HAVING COUNT(*)>=2
         ORDER BY reports DESC,a.tag LIMIT 10
     """).fetchall()
+
+
+@app.post("/watch/<int:asset>")
+def watch(asset):
+    require()
+    action = request.form["action"]
+    member = g.user["id"]
+    with db():
+        if action == "stop":
+            db().execute(
+                "DELETE FROM watches WHERE member=? AND asset=?", (member, asset)
+            )
+            return back("Watch removed.")
+        if action != "start":
+            abort(400)
+        result = db().execute(
+            """
+            INSERT OR IGNORE INTO watches(member,asset)
+            SELECT ?,a.id FROM assets a WHERE a.id=? AND
+            (EXISTS(SELECT 1 FROM loans WHERE asset=a.id AND returned IS NULL)
+             OR EXISTS(SELECT 1 FROM repairs WHERE asset=a.id))
+        """,
+            (member, asset),
+        )
+    return back(
+        "Watching equipment."
+        if result.rowcount
+        else "Already watched or currently available."
+    )

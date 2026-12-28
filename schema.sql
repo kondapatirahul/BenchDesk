@@ -111,3 +111,11 @@ CREATE TABLE IF NOT EXISTS issues (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_report ON issues(asset,reporter) WHERE closed IS NULL;
 CREATE INDEX IF NOT EXISTS reporter_history ON issues(reporter,id);
+
+CREATE TABLE IF NOT EXISTS watches (
+ member INTEGER NOT NULL REFERENCES users(id),
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ started TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(member,asset)
+);
+CREATE INDEX IF NOT EXISTS asset_watchers ON watches(asset);

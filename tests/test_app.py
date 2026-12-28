@@ -386,7 +386,7 @@ class Desk(unittest.TestCase):
         with app.app_context():
             rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
             self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
-            self.assertEqual(3, db().execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(4, db().execute("PRAGMA user_version").fetchone()[0])
 
     def test_reject_future_version(self):
         import sqlite3
@@ -496,3 +496,18 @@ class Desk(unittest.TestCase):
         self.user("jen", staff=True)
         self.post("/issues/1", description="Second fault")
         self.assertIn("2 reports from 2 members", self.client.get("/usage").text)
+
+    def test_watch(self):
+        self.setup_asset()
+        self.assertIn("currently available", self.post("/watch/1", action="start").text)
+        self.post("/borrow/1")
+        self.assertIn("Stop watching", self.post("/watch/1", action="start").text)
+        self.post("/watch/1", action="stop")
+        self.assertIn("No equipment", self.client.get("/?watching=1").text)
+
+    def test_watch_privacy(self):
+        self.checkout()
+        self.post("/watch/1", action="start")
+        self.user("lee")
+        self.assertIn("No equipment", self.client.get("/?watching=1").text)
+        self.assertEqual(400, self.post("/watch/1", action="other").status_code)

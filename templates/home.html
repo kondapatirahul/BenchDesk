@@ -82,6 +82,7 @@
 <label><input type="checkbox" name="free" value="1" {% if request.args.get('free')=='1' %}checked{% endif %}> Available only</label>
 <label><input type="checkbox" name="saved" value="1" {% if request.args.get('saved')=='1' %}checked{% endif %}> Saved only</label>
 <label>Room<input name="room" value="{{ request.args.get('room','') }}" placeholder="Lab A"></label>
+<label><input type="checkbox" name="watching" value="1" {% if request.args.get('watching')=='1' %}checked{% endif %}> Watching</label>
 <button>Search</button><a href="/">Clear</a>
 </form>
 <!-- filters -->
@@ -113,6 +114,10 @@
 <form method="post" action="/issues/{{ item.id }}">{{ token() }}
 <label>What happened?<textarea name="description" minlength="5" maxlength="600" required></textarea></label>
 <button>Submit report</button></form></details>
+{% if item.watching or item.reason or item.loan %}
+<form method="post" action="/watch/{{ item.id }}">{{ token() }}
+<button class="link" name="action" value="{{ 'stop' if item.watching else 'start' }}">{{ 'Stop watching' if item.watching else 'Watch availability' }}</button></form>
+{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
@@ -121,6 +126,7 @@
 {% if g.user.staff %}<a href="/repairs">Repair history</a>{% endif %}
 {% if g.user.staff %}<a href="/usage">Usage report</a>{% endif %}
 <a href="/issues">Equipment reports</a>
+<a href="/?watching=1">Watched equipment</a>
 <!-- reports --></nav>
 <details class="panel"><summary>Change password</summary>
 <form action="/password" method="post">{{ token() }}
