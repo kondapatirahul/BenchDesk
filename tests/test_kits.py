@@ -1,0 +1,59 @@
+import tempfile
+import unittest
+from pathlib import Path
+from app import app, db
+
+
+class Kits(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        previous = app.config["DATABASE"]
+        self.addCleanup(app.config.update, DATABASE=previous)
+        app.config.update(TESTING=True, DATABASE=Path(folder.name) / "kits.db")
+        self.client = app.test_client()
+        with app.app_context(), db():
+            db().executemany(
+                "INSERT INTO users(name,password,staff) VALUES(?,'disabled',?)",
+                [("staff", 1), ("member", 0), ("other", 0)],
+            )
+            db().executemany(
+                "INSERT INTO assets(tag,title,category) VALUES(?,?,'Media')",
+                [
+                    ("CAM", "Camera"),
+                    ("MIC", "Microphone"),
+                    ("ST", "Stand"),
+                    ("SD", "Card"),
+                ],
+            )
+        self.login(1)
+
+    def login(self, member):
+        with self.client.session_transaction() as state:
+            state.clear()
+            state["uid"] = member
+            state["csrf"] = "test-token"
+
+    def post(self, path, **fields):
+        return self.client.post(
+            path, data=dict(csrf="test-token", **fields), follow_redirects=True
+        )
+
+    def create(self):
+        return self.post("/kits", name="Studio", tags="cam, MIC")
+
+    def scalar(self, sql):
+        with app.app_context():
+            return db().execute(sql).fetchone()[0]
+
+    def test_creation(self):
+        self.assertIn("Microphone", self.create().text)
+        self.assertIn("in use", self.create().text)
+        self.assertEqual(2, self.scalar("SELECT COUNT(*) FROM kit_items"))
+
+    def test_invalid_parts(self):
+        for tags in ["CAM", "cam,CAM", "CAM,missing", "CAM,MIC,ST,SD", "CAM,"]:
+            self.post("/kits", name="Bad", tags=tags)
+        self.assertEqual(0, self.scalar("SELECT count(*) FROM kits"))
+        self.login(2)
+        self.assertEqual(403, self.create().status_code)
