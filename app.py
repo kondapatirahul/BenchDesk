@@ -72,7 +72,9 @@ def index():
         if loan_statuses
         else loans
     )
-    loan_filter_keys = {"overdue_only", "due_today"}
+    loan_sort = request.args.get("loan_sort", "")
+    loan_sort = loan_sort if loan_sort == "due_desc" else ""
+    loan_filter_keys = {"overdue_only", "due_today", "loan_sort"}
     other_args = [
         (k, v) for k, v in request.args.items(multi=True) if k not in loan_filter_keys
     ]
@@ -91,6 +93,7 @@ def index():
         shown_loans=shown_loans,
         overdue_only=overdue_only,
         due_today=due_today,
+        loan_sort=loan_sort,
         reset_loans_url=reset_loans_url,
         assets=catalog() if g.user else [],
     )
@@ -288,6 +291,10 @@ def borrow(asset):
 
 
 def active():
+    loan_sort = request.args.get("loan_sort", "")
+    order = {
+        "due_desc": " ORDER BY l.due DESC,l.id ASC",
+    }.get(loan_sort, " ORDER BY l.due ASC,l.id ASC")
     rows = (
         db()
         .execute(
@@ -295,8 +302,8 @@ def active():
         SELECT l.*,(SELECT batch FROM kit_loans WHERE loan=l.id) AS batch,e.renewed,a.title,a.tag,u.name FROM loans l LEFT JOIN extensions e ON e.loan=l.id
         JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
         WHERE l.returned IS NULL AND (l.borrower=? OR ?=1)
-        ORDER BY l.due,l.id
-    """,
+    """
+            + order,
             (g.user["id"], g.user["staff"]),
         )
         .fetchall()
