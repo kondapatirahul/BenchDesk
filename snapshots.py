@@ -32,5 +32,26 @@ def verify(connection):
             "SELECT name FROM sqlite_master WHERE type='table'"
         )
     }
-    if not {"users", "loans", "assets", "repairs"} <= tables:
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version > 5:
+        raise ValueError("Unsupported backup version.")
+    required = {"users", "loans", "assets", "repairs"}
+    if version >= 2:
+        required.update(
+            ("extensions", "favorites", "locations", "repair_log", "session_versions")
+        )
+    if version >= 3:
+        required.add("issues")
+    if version >= 4:
+        required.add("watches")
+    if version >= 5:
+        required.add("inspections")
+    if not required <= tables:
         raise ValueError("Missing desk tables.")
+
+
+def verify_file(path):
+    uri = Path(path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        verify(connection)
+        return connection.execute("PRAGMA user_version").fetchone()[0]

@@ -20,3 +20,10 @@ jobs:
         run: |
           python -m flask --app app check-db
           python -m flask --app app backup "$RUNNER_TEMP/desk.sqlite3"
+
+          python -m flask --app app verify-backup "$RUNNER_TEMP/desk.sqlite3"
+          printf 'not a database' > "$RUNNER_TEMP/invalid.sqlite3"
+          if python -m flask --app app verify-backup "$RUNNER_TEMP/invalid.sqlite3"; then
+            echo "Invalid backup passed verification"
+            exit 1
+          fi

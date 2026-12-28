@@ -563,3 +563,22 @@ class Desk(unittest.TestCase):
         self.user("jaya")
         for path in ["/inspections", "/inspections.csv"]:
             self.assertEqual(403, self.client.get(path).status_code)
+
+    def test_readonly_backup(self):
+        self.inspection()
+        path = app.config["DATABASE"].with_name("verified copy.db")
+        runner = app.test_cli_runner()
+        self.assertEqual(0, runner.invoke(args=["backup", str(path)]).exit_code)
+        before = path.read_bytes()
+        result = runner.invoke(args=["verify-backup", str(path)])
+        self.assertIn("Schema version 5", result.output)
+        self.assertEqual(before, path.read_bytes())
+
+    def test_incomplete_schema(self):
+        self.setup_asset()
+        with app.app_context(), db():
+            db().execute("DROP TABLE inspections")
+        runner = app.test_cli_runner()
+        result = runner.invoke(args=["verify-backup", str(app.config["DATABASE"])])
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("Missing desk tables", result.output)
