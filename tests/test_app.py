@@ -187,3 +187,18 @@ class Desk(unittest.TestCase):
 
         for cell in [" +1", "@test", "-5", "=123", "\tname"]:
             self.assertEqual(spreadsheet_cell(cell), "'" + cell)
+
+    def test_shortlist(self):
+        self.setup_asset()
+        for _ in range(2):
+            self.post("/favorites/1", action="save")
+        self.assertIn("Unsave", self.client.get("/?saved=1&free=1").text)
+        self.post("/favorites/1", action="remove")
+        self.assertIn("No equipment", self.client.get("/?saved=1").text)
+
+    def test_saved_privacy(self):
+        self.setup_asset()
+        self.post("/favorites/1", action="save")
+        self.user("anu")
+        self.assertNotIn("CAM-01", self.client.get("/?saved=1").text)
+        self.assertEqual(404, self.post("/favorites/999", action="save").status_code)
