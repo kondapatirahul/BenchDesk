@@ -568,3 +568,18 @@ def backup(destination):
     except (ValueError, sqlite3.Error, OSError) as error:
         raise click.ClickException(str(error)) from error
     click.echo("Verified backup saved.")
+
+
+@app.cli.command("check-db")
+def check_database():
+    """Apply pending migrations and check the desk database."""
+    from snapshots import verify
+
+    try:
+        connection = db()
+        probe = connection.cursor()
+        probe.row_factory = None
+        verify(probe)
+    except (ValueError, sqlite3.Error, RuntimeError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo("Desk database verified.")
