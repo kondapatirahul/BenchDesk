@@ -128,3 +128,24 @@ class Kits(unittest.TestCase):
         self.assertIn("Studio", page)
         self.assertIn("Camera", page)
         self.assertNotIn("Stand", page)
+
+    def test_partial_return(self):
+        self.borrow()
+        self.login(1)
+        self.post("/receive/1")
+        self.post("/borrow/1")
+        result = self.post("/kits/receipts/1/return", tags="mic")
+        self.assertIn("Fully returned", result.text)
+        self.assertEqual(
+            1, self.scalar("SELECT count(*) FROM loans WHERE returned IS NULL")
+        )
+
+    def test_tag_validation(self):
+        self.borrow()
+        url = "/kits/receipts/1/return"
+        self.assertEqual(403, self.post(url, tags="CAM,MIC").status_code)
+        self.login(1)
+        for tags in ["CAM", "CAM,ST", "CAM,MIC,MIC"]:
+            self.assertIn("exactly once", self.post(url, tags=tags).text)
+        self.assertEqual(0, self.scalar("SELECT count(returned) FROM loans"))
+        self.assertIn("Kit received", self.post(url, tags="MIC,CAM").text)

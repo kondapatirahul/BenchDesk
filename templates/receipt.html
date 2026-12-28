@@ -9,5 +9,12 @@
 <article class="row panel"><strong>{{ piece.tag }} · {{ piece.title }}</strong>
 {% if piece.returned %}Returned {{ piece.returned }}{% else %}Due {{ piece.due }}{% endif %}</article>
 {% endfor %}
+{% set pending=pieces|rejectattr('returned')|list %}
+{% if g.user.staff and pending %}
+<form class="panel" method="post" action="/kits/receipts/{{ batch.id }}/return">{{ csrf() }}
+<label>Outstanding tags, separated by commas<input name="tags" required autocomplete="off"></label>
+<p>Confirm all {{ pending|length }} remaining pieces. For a partial return, use the desk.</p>
+<button>Receive remaining pieces</button></form>
+{% elif not pending %}<p class="badge">Fully returned</p>{% endif %}
 <!-- forms -->
 {% endblock %}
