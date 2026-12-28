@@ -472,3 +472,15 @@ def usage_since(start):
         )
         .fetchall()
     )
+
+
+@app.get("/usage")
+def usage():
+    require(staff=True)
+    days = request.args.get("days", 30, type=int)
+    if days not in (7, 30, 90):
+        abort(400)
+    start = date.today() - timedelta(days=days - 1)
+    return render_template(
+        "usage.html", stock=inventory_summary(), popular=usage_since(start), days=days
+    )

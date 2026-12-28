@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipment usage · BenchDesk</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
+<main><h1>Equipment usage</h1>
+<h2>Current stock</h2>
+<div class="grid">{% for row in stock %}
+<article><h3>{{ row.category }} · {{ row.total }}</h3>
+{{ row.available }} available · {{ row.borrowed }} on loan · {{ row.repairs }} under repair</article>
+{% else %}<p>No stock yet.</p>{% endfor %}</div>
+<h2>Most borrowed · last {{ days }} days</h2>
+<nav class="row panel">{% for n in (7,30,90) %}<a href="?days={{ n }}">{{ n }} days</a>{% endfor %}</nav>
+<ol>{% for row in popular %}<li>{{ row.title }} ({{ row.tag }}) · Loans {{ row.uses }} · Borrowers {{ row.members }}</li>
+{% else %}<li>No checkouts during this period.</li>{% endfor %}</ol>
+</main></body></html>
