@@ -5,7 +5,7 @@
 <main><h1>Repair history</h1>
 <form class="row panel" method="get"><label>Asset tag<input name="tag" value="{{ tag }}"></label>
 <button>Find repairs</button><a href="/repairs">Clear</a></form>
-<p>Latest 100 entries · UTC</p>
+<p>Latest 100 entries · UTC · <a href="{{ url_for('repairs_export', tag=tag or None) }}" download>Export CSV</a></p>
 {% for row in rows %}
 <article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
 <p>{{ row.note }}</p>

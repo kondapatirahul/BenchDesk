@@ -1474,6 +1474,79 @@ class Desk(unittest.TestCase):
         self.user("kim")
         self.assertEqual(403, self.client.get("/repairs").status_code)
 
+    def test_repair_csv_export(self):
+        import csv
+        import io
+
+        # Anonymous access forbidden.
+        self.assertEqual(403, self.client.get("/repairs.csv").status_code)
+
+        # Empty repair history returns headers only with proper CSV response metadata.
+        self.user(staff=True)
+        empty_resp = self.client.get("/repairs.csv")
+        self.assertEqual(200, empty_resp.status_code)
+        self.assertIn("text/csv", empty_resp.content_type)
+        self.assertIn(
+            "attachment; filename=repairs.csv",
+            empty_resp.headers["Content-Disposition"],
+        )
+        self.assertIn("no-store", empty_resp.headers["Cache-Control"])
+        empty_rows = list(csv.reader(io.StringIO(empty_resp.text)))
+        self.assertEqual(
+            empty_rows,
+            [["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"]],
+        )
+
+        # Create records testing closed/open status, commas, quotes, and formula prefixes.
+        self.post("/assets", tag="CAM-01", title="=Cam, A", category="Media")
+        self.post("/assets", tag="MIC-01", title="Mic", category="Audio")
+        self.post("/repair/1", reason='=bad, "lens"')
+        self.post("/restore/1")
+        self.post("/repair/2", reason="+buzzing cable")
+
+        # Repairs page links to unfiltered and filtered export URLs.
+        self.assertIn('href="/repairs.csv" download', self.client.get("/repairs").text)
+        filtered_page = self.client.get("/repairs?tag=cam-01").text
+        self.assertIn('href="/repairs.csv?tag=cam-01" download', filtered_page)
+
+        # Full CSV contains both rows newest first with proper escaping and statuses.
+        full_resp = self.client.get("/repairs.csv")
+        full_rows = list(csv.reader(io.StringIO(full_resp.text)))
+        self.assertEqual(len(full_rows), 3)
+        self.assertEqual(
+            full_rows[0],
+            ["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"],
+        )
+        self.assertEqual(
+            full_rows[1][:4],
+            ["MIC-01", "Mic", "'+buzzing cable", "In progress"],
+        )
+        self.assertTrue(full_rows[1][4])  # Opened UTC populated
+        self.assertEqual(full_rows[1][5], "")  # Closed UTC empty while open
+
+        self.assertEqual(
+            full_rows[2][:4],
+            ["CAM-01", "'=Cam, A", '\'=bad, "lens"', "Closed"],
+        )
+        self.assertTrue(full_rows[2][4])  # Opened UTC populated
+        self.assertTrue(full_rows[2][5])  # Closed UTC populated
+
+        # Tag filter (case-insensitive, trimmed) is preserved in export.
+        filtered_resp = self.client.get("/repairs.csv?tag=%20cam-01%20")
+        filtered_rows = list(csv.reader(io.StringIO(filtered_resp.text)))
+        self.assertEqual(len(filtered_rows), 2)
+        self.assertEqual(filtered_rows[1][0], "CAM-01")
+
+        # Non-matching filter returns headers only.
+        none_rows = list(
+            csv.reader(io.StringIO(self.client.get("/repairs.csv?tag=NOPE").text))
+        )
+        self.assertEqual(len(none_rows), 1)
+
+        # Non-staff member is forbidden.
+        self.user("kim")
+        self.assertEqual(403, self.client.get("/repairs.csv").status_code)
+
     def test_usage_counts(self):
         self.checkout()
         self.post("/receive/1")
