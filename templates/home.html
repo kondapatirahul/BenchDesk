@@ -43,6 +43,13 @@
 <button>Add equipment</button></form></details>
 {% endif %}
 <h2>{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ loans|length }}</h2>
+{% if loans %}
+<div class="grid">
+{% for status in ['Overdue','Due today','Due tomorrow'] %}
+<article><small>{{ status|upper }}</small><h2>{{ loans|selectattr('status','equalto',status)|list|length }}</h2></article>
+{% endfor %}
+</div>
+{% endif %}
 {% for loan in loans %}
 <div class="panel row"><strong>{{ loan.title }} · {{ loan.tag }}</strong>
 {% if g.user.staff %}{{ loan.name }}{% endif %}
