@@ -228,3 +228,11 @@ def install(app, db, require, spreadsheet_cell):
             .fetchall()
         )
         return render_template("receipts.html", rows=rows[:20], more=len(rows) > 20)
+
+    @app.post("/kits/receipts/<int:batch>/return")
+    def return_kit(batch):
+        require(staff=True)
+        with db() as conn:
+            done = receive_kit(conn, batch, request.form["tags"])
+        flash("Kit received." if done else "Enter each outstanding tag exactly once.")
+        return redirect(f"/kits/receipts/{batch}", code=303)
