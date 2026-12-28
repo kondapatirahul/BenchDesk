@@ -1,12 +1,22 @@
 {% extends "desk.html" %}
 {% block title %}Equipment reports{% endblock %}
 {% block content %}
+<nav class="panel row"><a href="/issues">All</a><a href="?scope=open">Open</a>
+{% if g.user.staff %}<a href="?scope=mine">Assigned to me</a><a href="?scope=unclaimed">Unclaimed</a>{% endif %}</nav>
 {% for row in rows %}
 <article class="panel">
 <small>#{{ row.id }} · {{ row.created }} UTC</small>
 <h2>{{ row.tag }} · {{ row.title }}</h2>
 {% if g.user.staff %}Reported by {{ row.author }}{% endif %}
 <p>{{ row.description }}</p>
+{% if not row.closed %}
+<span class="badge">{{ 'In review' if row.owner else 'Awaiting review' }}</span>
+{% if g.user.staff %}
+{% if row.owner %}<p>Assigned to {{ row.handler }}</p>{% endif %}
+{% if not row.owner or row.owner==g.user.id %}
+<form method="post" action="/issues/{{ row.id }}/assignment">{{ csrf() }}
+<button name="action" value="{{ 'release' if row.owner else 'claim' }}">{{ 'Release' if row.owner else 'Claim report' }}</button></form>
+{% endif %}{% endif %}{% endif %}
 <!-- controls -->
 </article>
 {% else %}<p>No reports found.</p>{% endfor %}
