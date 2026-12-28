@@ -311,6 +311,27 @@ class Desk(unittest.TestCase):
         ])
         self.assertIn(r"SUMMARY:Return Mic\\Stand\nTag (CAM-01)", text)
 
+    def test_personal_calendar_orders_multiple_returns(self):
+        self.checkout()
+        self.asset("MIC")
+        self.post("/borrow/2")
+
+        with app.app_context():
+            db().execute(
+                "UPDATE loans SET due='2028-03-10' WHERE asset=1"
+            )
+            db().execute(
+                "UPDATE loans SET due='2028-03-05' WHERE asset=2"
+            )
+            db().commit()
+
+        response = self.client.get("/returns.ics")
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("text/calendar; charset=utf-8", response.content_type)
+        text = response.get_data(as_text=True)
+        self.assertLess(text.index("(MIC)"), text.index("(CAM-01)"))
+        self.assertEqual(2, text.count("BEGIN:VEVENT"))
+
     def test_personal_calendar(self):
         self.checkout()
         self.assertIn("CAM-01", self.client.get("/returns.ics").text)
