@@ -211,3 +211,24 @@ class Kits(unittest.TestCase):
         self.login(2)
         for url in ["/kits/usage", "/kits/usage.csv"]:
             self.assertEqual(403, self.client.get(url).status_code)
+
+    def test_audit_kit(self):
+        self.create()
+        runner = app.test_cli_runner()
+        self.assertEqual(0, runner.invoke(args=["check-db"]).exit_code)
+        with app.app_context(), db():
+            db().execute("DELETE FROM kit_items WHERE asset=1")
+        self.assertIn(
+            "Invalid component count", runner.invoke(args=["check-db"]).output
+        )
+
+    def test_audit_receipt(self):
+        self.borrow()
+        runner = app.test_cli_runner()
+        self.assertEqual(0, runner.invoke(args=["check-db"]).exit_code)
+        with app.app_context(), db():
+            db().execute("UPDATE kit_batches SET member=3")
+        dest = app.config["DATABASE"].with_name("suspect.db")
+        result = runner.invoke(args=["backup", str(dest)])
+        self.assertIn("Inconsistent kit receipt", result.output)
+        self.assertFalse(dest.exists())
