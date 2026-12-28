@@ -57,6 +57,10 @@
 {% if g.user.staff %}
 <form method="post" action="/receive/{{ loan.id }}">{{ token() }}<button>Confirm return</button></form>
 {% else %}<span>Return to the lab desk</span>{% endif %}
+{% if loan.renewed %}<small>RENEWED</small>
+{% elif loan.borrower==g.user.id and loan.status!='Overdue' %}
+<form method="post" action="/renew/{{ loan.id }}">{{ token() }}<button>Renew once · 7 days</button></form>
+{% endif %}
 <!-- return -->
 </div>
 {% else %}<p>No active loans.</p>{% endfor %}
