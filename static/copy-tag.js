@@ -2,22 +2,27 @@
   const SUCCESS_MS = 2000;
   const ERROR_MS = 4000;
   const timers = new WeakMap();
+  const defaultLabels = new WeakMap();
 
   function showFeedback(button, message, isError) {
+    if (!defaultLabels.has(button)) {
+      defaultLabels.set(button, button.textContent);
+    }
+    const resetLabel = defaultLabels.get(button);
     const container = button.closest(".copy-control");
     const feedback = container ? container.querySelector(".copy-feedback") : null;
     const existing = timers.get(button);
     if (existing) {
       clearTimeout(existing);
     }
-    button.textContent = isError ? "Copy" : "Copied";
+    button.textContent = isError ? resetLabel : "Copied";
     if (feedback) {
       feedback.textContent = message;
       feedback.className = isError ? "copy-feedback error" : "copy-feedback notice";
       feedback.hidden = false;
     }
     const timer = setTimeout(() => {
-      button.textContent = "Copy";
+      button.textContent = resetLabel;
       if (feedback) {
         feedback.textContent = "";
         feedback.className = "copy-feedback";
@@ -28,10 +33,10 @@
     timers.set(button, timer);
   }
 
-  async function copyEquipmentTag(button, clipboard) {
-    const tag = button.getAttribute("data-tag");
-    if (!tag) {
-      showFeedback(button, "Tag unavailable. Copy manually.", true);
+  async function copyValue(button, clipboard, options) {
+    const value = button.getAttribute(options.attribute);
+    if (!value || !value.trim()) {
+      showFeedback(button, options.missingMessage, true);
       return false;
     }
     const api =
@@ -45,26 +50,56 @@
       return false;
     }
     try {
-      await api.writeText(tag);
-      showFeedback(button, `Copied ${tag}`, false);
+      await api.writeText(value);
+      showFeedback(button, options.successMessage(value), false);
       return true;
     } catch {
-      showFeedback(button, "Copy failed. Copy the tag manually.", true);
+      showFeedback(button, options.errorMessage, true);
       return false;
     }
+  }
+
+  function copyEquipmentTag(button, clipboard) {
+    return copyValue(button, clipboard, {
+      attribute: "data-tag",
+      missingMessage: "Tag unavailable. Copy manually.",
+      errorMessage: "Copy failed. Copy the tag manually.",
+      successMessage: (tag) => `Copied ${tag}`,
+    });
+  }
+
+  function copyEquipmentLocation(button, clipboard) {
+    return copyValue(button, clipboard, {
+      attribute: "data-location",
+      missingMessage: "Location unavailable. Copy manually.",
+      errorMessage: "Copy failed. Copy the location manually.",
+      successMessage: (location) => `Copied ${location}`,
+    });
   }
 
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
     document.addEventListener("click", (event) => {
       const target = event.target;
       if (!target || typeof target.closest !== "function") return;
-      const button = target.closest("button.copy-tag");
-      if (!button) return;
-      copyEquipmentTag(button);
+      const tagButton = target.closest("button.copy-tag");
+      if (tagButton) {
+        copyEquipmentTag(tagButton);
+        return;
+      }
+      const locationButton = target.closest("button.copy-location");
+      if (locationButton) {
+        copyEquipmentLocation(locationButton);
+      }
     });
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { copyEquipmentTag, showFeedback, SUCCESS_MS, ERROR_MS };
+    module.exports = {
+      copyEquipmentTag,
+      copyEquipmentLocation,
+      showFeedback,
+      SUCCESS_MS,
+      ERROR_MS,
+    };
   }
 })();
