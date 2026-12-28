@@ -386,7 +386,7 @@ class Desk(unittest.TestCase):
         with app.app_context():
             rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
             self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
-            self.assertEqual(2, db().execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(3, db().execute("PRAGMA user_version").fetchone()[0])
 
     def test_reject_future_version(self):
         import sqlite3
@@ -397,3 +397,24 @@ class Desk(unittest.TestCase):
         result = app.test_cli_runner().invoke(args=["check-db"])
         self.assertIn("newer BenchDesk", result.output)
         self.assertNotEqual(0, result.exit_code)
+
+    def issue(self):
+        self.setup_asset()
+        return self.post("/issues/1", description="Broken <lens>")
+
+    def test_report_scope(self):
+        self.assertIn("Report submitted", self.issue().text)
+        self.assertIn("&lt;lens&gt;", self.client.get("/issues").text)
+        self.user("guest")
+        self.assertNotIn("Broken", self.client.get("/issues").text)
+        self.assertIn(
+            "Report submitted", self.post("/issues/1", description="Other fault").text
+        )
+
+    def test_issue_validation(self):
+        self.issue()
+        self.assertIn(
+            "existing report", self.post("/issues/1", description="New fault").text
+        )
+        for text in ["   ", "abc", "x" * 601]:
+            self.assertIn("5–600", self.post("/issues/1", description=text).text)

@@ -97,3 +97,17 @@ CREATE TABLE IF NOT EXISTS session_versions (
  member INTEGER PRIMARY KEY REFERENCES users(id),
  version INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS issues (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ reporter INTEGER NOT NULL REFERENCES users(id),
+ description TEXT NOT NULL CHECK(length(description) BETWEEN 5 AND 600),
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ owner INTEGER REFERENCES users(id),
+ resolution TEXT,
+ closed TEXT,
+ CHECK((closed IS NULL)=(resolution IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_report ON issues(asset,reporter) WHERE closed IS NULL;
+CREATE INDEX IF NOT EXISTS reporter_history ON issues(reporter,id);

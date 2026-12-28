@@ -29,12 +29,12 @@ def db():
         g.conn.row_factory = sqlite3.Row
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 2:
+        if version > 3:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 2:
+        if version < 3:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=2;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=3;\nCOMMIT;"
             )
     return g.conn
 
@@ -583,3 +583,38 @@ def check_database():
     except (ValueError, sqlite3.Error, RuntimeError) as error:
         raise click.ClickException(str(error)) from error
     click.echo("Desk database verified.")
+
+
+@app.post("/issues/<int:asset>")
+def report_issue(asset):
+    require()
+    text = request.form["description"].strip()
+    if not 5 <= len(text) <= 600:
+        return back("Describe the problem in 5–600 characters.")
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO issues(asset,reporter,description)
+            SELECT id,?,? FROM assets WHERE id=? ON CONFLICT DO NOTHING
+        """,
+            (g.user["id"], text, asset),
+        )
+    return back(
+        "Report submitted."
+        if result.rowcount
+        else "Check the asset or your existing report."
+    )
+
+
+@app.get("/issues")
+def issues():
+    require()
+    rows = db().execute(
+        """
+        SELECT i.*,a.title,a.tag,u.name AS author FROM issues i
+        JOIN assets a ON a.id=i.asset JOIN users u ON u.id=i.reporter
+        WHERE i.reporter=? OR ?=1 ORDER BY i.id DESC
+    """,
+        (g.user["id"], g.user["staff"]),
+    )
+    return render_template("issues.html", rows=rows)
