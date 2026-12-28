@@ -24,3 +24,14 @@ CREATE TABLE IF NOT EXISTS loans (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS active_asset ON loans(asset) WHERE returned IS NULL;
 CREATE INDEX IF NOT EXISTS member_loans ON loans(borrower,returned);
+
+CREATE TABLE IF NOT EXISTS repairs (
+ asset INTEGER PRIMARY KEY REFERENCES assets(id),
+ reason TEXT NOT NULL CHECK(length(reason) BETWEEN 1 AND 120)
+);
+CREATE TRIGGER IF NOT EXISTS block_repair_checkout BEFORE INSERT ON loans
+WHEN EXISTS(SELECT 1 FROM repairs WHERE asset=NEW.asset)
+BEGIN SELECT RAISE(ABORT,'Under repair'); END;
+CREATE TRIGGER IF NOT EXISTS block_loan_repair BEFORE INSERT ON repairs
+WHEN EXISTS(SELECT 1 FROM loans WHERE asset=NEW.asset AND returned IS NULL)
+BEGIN SELECT RAISE(ABORT,'On loan'); END;

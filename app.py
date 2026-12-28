@@ -180,7 +180,7 @@ def add_asset():
 def catalog():
     query = request.args.get("q", "").strip().lower()
     sql = """
-        SELECT a.*, l.id AS loan FROM assets a
+        SELECT a.*, l.id AS loan, r.reason FROM assets a LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
@@ -190,7 +190,7 @@ def catalog():
         sql += " AND a.category=?"
         args.append(category)
     if request.args.get("free") == "1":
-        sql += " AND l.id IS NULL"
+        sql += " AND l.id IS NULL AND r.asset IS NULL"
     return db().execute(sql + " ORDER BY a.title,a.tag", args).fetchall()
 
 
