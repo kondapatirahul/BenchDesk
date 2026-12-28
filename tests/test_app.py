@@ -332,6 +332,18 @@ class Desk(unittest.TestCase):
         self.assertLess(text.index("(MIC)"), text.index("(CAM-01)"))
         self.assertEqual(2, text.count("BEGIN:VEVENT"))
 
+    def test_personal_calendar_empty_for_new_user(self):
+        self.user()
+        response = self.client.get("/returns.ics")
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("text/calendar; charset=utf-8", response.content_type)
+        text = response.get_data(as_text=True)
+        self.assertIn("BEGIN:VCALENDAR", text)
+        self.assertIn("END:VCALENDAR", text)
+        self.assertNotIn("BEGIN:VEVENT", text)
+        self.assertNotIn("SUMMARY:", text)
+
     def test_personal_calendar(self):
         self.checkout()
         self.assertIn("CAM-01", self.client.get("/returns.ics").text)
