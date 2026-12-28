@@ -795,3 +795,26 @@ def clear_ready():
             [(g.user["id"], tag) for tag in tags],
         )
     return back("Available watches updated.")
+
+
+@app.post("/inspect/<int:asset>")
+def inspect_asset(asset):
+    require(staff=True)
+    observed = request.form["room"].strip()
+    if not 1 <= len(observed) <= 50:
+        return back("Enter the room where you found this item.")
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO inspections(asset,inspector,expected,observed)
+            SELECT a.id,?,loc.room,? FROM assets a
+            LEFT JOIN locations loc ON loc.asset=a.id
+            WHERE a.id=? AND NOT EXISTS(
+                SELECT 1 FROM loans WHERE asset=a.id AND returned IS NULL
+            )
+        """,
+            (g.user["id"], observed, asset),
+        )
+    return back(
+        "Inspection recorded." if result.rowcount else "Check the tag and loan status."
+    )
