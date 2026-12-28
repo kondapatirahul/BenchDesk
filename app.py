@@ -513,3 +513,34 @@ def reminders():
         mimetype="text/calendar",
         headers={"Content-Disposition": "attachment; filename=returns.ics"},
     )
+
+
+@app.post("/password")
+def password_change():
+    require()
+    old = request.form["current"]
+    new = request.form["new"]
+    if not 10 <= len(new) <= 128 or new == old or new != request.form["confirm"]:
+        return back("Use a different 10–128 character password and confirm it.")
+    member = g.user["id"]
+    stored = (
+        db().execute("SELECT password FROM users WHERE id=?", (member,)).fetchone()[0]
+    )
+    if not check_password_hash(stored, old):
+        return back("Current password incorrect.")
+    with db():
+        result = db().execute(
+            "UPDATE users SET password=? WHERE id=? AND password=?",
+            (generate_password_hash(new), member, stored),
+        )
+        if not result.rowcount:
+            abort(409)
+        db().execute(
+            """
+            INSERT INTO session_versions(member,version) VALUES(?,1)
+            ON CONFLICT(member) DO UPDATE SET version=version+1
+        """,
+            (member,),
+        )
+    session.clear()
+    return back("Password changed. Sign in again.")
