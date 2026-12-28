@@ -113,6 +113,22 @@ def receive_kit(conn, batch, tags):
     return True
 
 
+def renew_batch(conn, batch):
+    conn.execute("BEGIN IMMEDIATE")
+    header, parts = receipt_data(conn, batch)
+    if header["member"] != g.user["id"]:
+        abort(403)
+    pending = [p for p in parts if not p["returned"]]
+    today = date.today().isoformat()
+    if not pending or any(p["renewed"] or p["due"] < today for p in pending):
+        return False
+    conn.executemany(
+        "INSERT INTO extensions(loan,original_due,renewed) VALUES(?,?,?)",
+        [(p["id"], p["due"], today) for p in pending],
+    )
+    return True
+
+
 def install(app, db, require, spreadsheet_cell):
     @app.get("/kits")
     def kits():
