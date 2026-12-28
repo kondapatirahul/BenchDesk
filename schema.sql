@@ -35,3 +35,6 @@ BEGIN SELECT RAISE(ABORT,'Under repair'); END;
 CREATE TRIGGER IF NOT EXISTS block_loan_repair BEFORE INSERT ON repairs
 WHEN EXISTS(SELECT 1 FROM loans WHERE asset=NEW.asset AND returned IS NULL)
 BEGIN SELECT RAISE(ABORT,'On loan'); END;
+
+CREATE INDEX IF NOT EXISTS closed_loans ON loans(returned DESC,id DESC)
+WHERE returned IS NOT NULL;

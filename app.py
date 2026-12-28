@@ -281,3 +281,34 @@ def due_status(due, today):
     if days == 1:
         return "Due tomorrow"
     return "On schedule"
+
+
+def completed(before):
+    return (
+        db()
+        .execute(
+            """
+        SELECT l.id,a.title,a.tag,u.name,l.issued,l.due,l.returned
+        FROM loans l JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
+        WHERE l.returned IS NOT NULL AND (l.borrower=? OR ?=1)
+          AND (l.returned,l.id) < (?,?)
+        ORDER BY l.returned DESC,l.id DESC LIMIT 21
+    """,
+            (g.user["id"], g.user["staff"], *before),
+        )
+        .fetchall()
+    )
+
+
+@app.get("/history")
+def history():
+    require()
+    try:
+        day = date.fromisoformat(request.args.get("day", "9999-12-31"))
+        key = int(request.args.get("key", 2**63 - 1))
+        if not 0 < key < 2**63:
+            abort(400)
+    except ValueError:
+        abort(400)
+    rows = completed((day.isoformat(), key))
+    return render_template("history.html", rows=rows[:20], more=len(rows) > 20)

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return history · BenchDesk</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
+<main><h1>Return history</h1>
+{% for row in rows %}
+<article class="panel"><strong>{{ row.title }} · {{ row.tag }}</strong>
+{% if g.user.staff %} · {{ row.name }}{% endif %}
+<p>Borrowed {{ row.issued }} · Due {{ row.due }}<br>Returned {{ row.returned }}
+<span class="{{ 'late' if row.returned > row.due else 'badge' }}">{{ 'Late return' if row.returned > row.due else 'On time' }}</span></p></article>
+{% else %}<p>No completed loans.</p>{% endfor %}
+{% if more %}<a href="{{ url_for('history',day=rows[-1].returned,key=rows[-1].id) }}">Older returns →</a>{% endif %}
+</main></body></html>
