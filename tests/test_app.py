@@ -683,6 +683,113 @@ class Desk(unittest.TestCase):
         )
         self.assertEqual(len(catalog_items()), 5)
 
+    def test_overdue_only_loan_filter(self):
+        import re
+        from datetime import date, timedelta
+
+        def loan_tags(html):
+            # Extract tags rendered inside the active loans rows (<strong>Title · TAG</strong>).
+            return re.findall(
+                r'<div class="panel row"><strong>[^<]+ · ([^<]+)</strong>', html
+            )
+
+        today = date.today()
+        d = lambda offset: (today + timedelta(days=offset)).isoformat()
+
+        self.user(staff=True)  # alex (id=1)
+        from app import create_user
+
+        with app.app_context():
+            create_user("nina", "test-pass-123", False)  # id=2
+            create_user("sara", "test-pass-123", False)  # id=3
+
+        self.post("/assets", tag="OV-01", title="Past Due", category="Lab")
+        self.post("/assets", tag="OV-02", title="Yesterday", category="Lab")
+        self.post("/assets", tag="TD-01", title="Today Loan", category="Lab")
+        self.post("/assets", tag="TM-01", title="Tomorrow Loan", category="Lab")
+        self.post("/assets", tag="FT-01", title="Future Loan", category="Media")
+        self.post("/assets", tag="RT-01", title="Returned Late", category="Lab")
+
+        with app.app_context(), db():
+            # alex has OV-01 (overdue), TD-01 (due today), TM-01 (due tomorrow), RT-01 (returned)
+            # nina has OV-02 (overdue), FT-01 (future)
+            rows = [
+                (1, 1, d(-9), d(-2), None),
+                (2, 2, d(-8), d(-1), None),
+                (3, 1, d(-7), d(0), None),
+                (4, 1, d(-6), d(1), None),
+                (5, 2, d(-2), d(5), None),
+                (6, 1, d(-17), d(-10), d(-3)),
+            ]
+            db().executemany(
+                "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(?,?,?,?,?)",
+                rows,
+            )
+
+        # Default staff view shows all 5 active loans (returned excluded).
+        all_html = self.client.get("/").text
+        self.assertEqual(
+            loan_tags(all_html), ["OV-01", "OV-02", "TD-01", "TM-01", "FT-01"]
+        )
+
+        # Overdue Only shows only OV-01 and OV-02 while preserving full counts.
+        overdue_html = self.client.get("/?overdue_only=1").text
+        self.assertEqual(loan_tags(overdue_html), ["OV-01", "OV-02"])
+        self.assertIn("All active loans · 2 overdue of 5", overdue_html)
+        self.assertRegex(
+            overdue_html,
+            r'<input type="checkbox" name="overdue_only" value="1"\s*checked\s*>',
+        )
+        self.assertIn("<small>OVERDUE</small><h2>2</h2>", overdue_html)
+        self.assertIn("<small>DUE TODAY</small><h2>1</h2>", overdue_html)
+        self.assertIn("<small>DUE TOMORROW</small><h2>1</h2>", overdue_html)
+        self.assertIn(
+            '<a href="/" class="clear-filters" aria-label="Reset overdue loan filter">Show all loans</a>',
+            overdue_html,
+        )
+
+        # Combining Overdue Only with catalog filters/sorting preserves both directions.
+        combined_html = self.client.get(
+            "/?overdue_only=1&q=OV&category=Lab&sort=title_desc"
+        ).text
+        self.assertEqual(loan_tags(combined_html), ["OV-01", "OV-02"])
+        self.assertIn('<input type="hidden" name="overdue_only" value="1">', combined_html)
+        self.assertIn('<input type="hidden" name="q" value="OV">', combined_html)
+        self.assertIn('<input type="hidden" name="category" value="Lab">', combined_html)
+        self.assertIn(
+            '<input type="hidden" name="sort" value="title_desc">', combined_html
+        )
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" aria-label="Reset overdue loan filter">Show all loans</a>',
+            combined_html,
+        )
+        self.assertIsNotNone(match)
+        reset_href = match.group(1).replace("&amp;", "&")
+        self.assertNotIn("overdue_only", reset_href)
+        self.assertIn("q=OV", reset_href)
+        self.assertIn("category=Lab", reset_href)
+        self.assertIn("sort=title_desc", reset_href)
+        reset_html = self.client.get(reset_href).text
+        self.assertEqual(
+            loan_tags(reset_html), ["OV-01", "OV-02", "TD-01", "TM-01", "FT-01"]
+        )
+        self.assertIn('value="OV"', reset_html)
+        self.assertIn('value="title_desc" selected', reset_html)
+
+        # Member permissions and borrowing limit remain accurate.
+        self.post("/login", name="nina", password="test-pass-123")
+        nina_html = self.client.get("/?overdue_only=1").text
+        self.assertEqual(loan_tags(nina_html), ["OV-02"])
+        self.assertNotIn("alex", nina_html)
+        self.assertIn("My loans · 1 overdue of 2", nina_html)
+        self.assertIn("Your borrowing limit · 2 of 3 in use.", nina_html)
+
+        # Empty state when user has no overdue loans.
+        self.post("/login", name="sara", password="test-pass-123")
+        sara_html = self.client.get("/?overdue_only=1").text
+        self.assertEqual(loan_tags(sara_html), [])
+        self.assertIn("No overdue loans.", sara_html)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")

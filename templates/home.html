@@ -53,7 +53,7 @@
 <label>Category<input required name="category" maxlength="40"></label>
 <button>Add equipment</button></form></details>
 {% endif %}
-<h2>{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ loans|length }}</h2>
+<h2>{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ shown_loans|length }}{% if overdue_only %} overdue of {{ loans|length }}{% endif %}</h2>
 {% if loans %}
 <div class="grid">
 {% for status in ['Overdue','Due today','Due tomorrow'] %}
@@ -61,7 +61,13 @@
 {% endfor %}
 </div>
 {% endif %}
-{% for loan in loans %}
+<form class="panel row" method="get">
+{% for key, value in request.args.items(multi=True) if key != 'overdue_only' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+<label><input type="checkbox" name="overdue_only" value="1" {% if overdue_only %}checked{% endif %}> Overdue Only</label>
+<button>Apply</button>
+{% if overdue_only %}<a href="{{ reset_overdue_url }}" class="clear-filters" aria-label="Reset overdue loan filter">Show all loans</a>{% endif %}
+</form>
+{% for loan in shown_loans %}
 <div class="panel row"><strong>{{ loan.title }} · {{ loan.tag }}</strong>
 {% if g.user.staff %}{{ loan.name }}{% endif %}
 <span class="{{ 'late' if loan.status=='Overdue' else 'badge' }}">{{ loan.status }} · <time datetime="{{ loan.due }}">{{ loan.due }}</time></span>
@@ -75,7 +81,7 @@
 {% if loan.batch %}<a href="/kits/receipts/{{ loan.batch }}">Kit receipt #{{ loan.batch }}</a>{% endif %}
 <!-- return -->
 </div>
-{% else %}<p>No active loans.</p>{% endfor %}
+{% else %}<p>{{ 'No overdue loans.' if overdue_only else 'No active loans.' }}</p>{% endfor %}
 {% if loans|selectattr('borrower','equalto',g.user.id)|list %}
 <details class="panel"><summary>My calendar reminders</summary>
 <p>Import this snapshot into your calendar. Update imported events manually after a renewal or return.</p>
@@ -89,6 +95,7 @@
 <!-- kitlinks --></nav>
 <h2>Equipment <span>· {{ assets|length }}</span></h2>
 <form class="panel row" method="get">
+{% if overdue_only %}<input type="hidden" name="overdue_only" value="1">{% endif %}
 <label>Search<input name="q" placeholder="Name or tag" value="{{ request.args.get('q','') }}"></label>
 <label>Category<select name="category"><option value="">All categories</option>
 {% for row in categories %}<option {% if request.args.get('category')==row.category %}selected{% endif %}>{{ row.category }}</option>{% endfor %}
