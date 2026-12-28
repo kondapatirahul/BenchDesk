@@ -15,7 +15,7 @@
 {% for name,items in rows|groupby('name',case_sensitive=true) %}
 {% set kit=items[0] %}
 <article><small>{{ items|length }} PIECES</small><h2>{{ name }}</h2>
-<ul>{% for part in items %}<li>{{ part.tag }} · {{ part.title }}<!-- availability --></li>{% endfor %}</ul>
+<ul>{% for part in items %}<li>{{ part.tag }} · {{ part.title }} · {{ part.state }}</li>{% endfor %}</ul>
 {% if g.user.staff %}
 <details><summary>Edit kit</summary><form method="post" action="/kits/{{ kit.id }}/edit">{{ csrf() }}
 <input type="hidden" name="revision" value="{{ kit.revision }}">
