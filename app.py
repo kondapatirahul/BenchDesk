@@ -499,7 +499,12 @@ def usage():
         abort(400)
     start = date.today() - timedelta(days=days - 1)
     return render_template(
-        "usage.html", stock=inventory_summary(), popular=usage_since(start), days=days
+        "usage.html",
+        cases=case_totals(),
+        recurring=repeated_faults(),
+        stock=inventory_summary(),
+        popular=usage_since(start),
+        days=days,
     )
 
 
@@ -700,3 +705,23 @@ def issue_hold(number):
     return issue_notice(
         "Repair hold placed." if result.rowcount else "Claim an open report first."
     )
+
+
+def case_totals():
+    return db().execute("""
+        SELECT COUNT(*) FILTER (WHERE closed IS NULL AND owner IS NULL) AS waiting,
+               COUNT(*) FILTER (WHERE closed IS NULL AND owner IS NOT NULL) AS reviewing,
+               COUNT(closed) AS finished,
+               COUNT(*) FILTER (WHERE closed IS NULL AND created<=datetime('now','-48 hours')) AS stale
+        FROM issues
+    """).fetchone()
+
+
+def repeated_faults():
+    return db().execute("""
+        SELECT a.tag,a.title,COUNT(*) AS reports, COUNT(DISTINCT reporter) AS reporters
+        FROM issues i JOIN assets a ON a.id=i.asset
+        WHERE i.created>=datetime('now','-30 days')
+        GROUP BY a.id HAVING COUNT(*)>=2
+        ORDER BY reports DESC,a.tag LIMIT 10
+    """).fetchall()

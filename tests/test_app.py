@@ -482,3 +482,17 @@ class Desk(unittest.TestCase):
             "current loan", self.post("/issues/1/hold", reason="inspect").text
         )
         self.assertIn("No repair records", self.client.get("/repairs").text)
+
+    def test_case_aging(self):
+        self.claim()
+        with app.app_context(), db():
+            db().execute("UPDATE issues SET created=datetime('now','-49 hours')")
+        self.assertIn("1 open for 48 hours", self.client.get("/usage").text)
+        self.post("/issues/1/close", resolution="Repaired")
+        self.assertIn("0 open for 48 hours", self.client.get("/usage").text)
+
+    def test_repeat_faults(self):
+        self.resolve()
+        self.user("jen", staff=True)
+        self.post("/issues/1", description="Second fault")
+        self.assertIn("2 reports from 2 members", self.client.get("/usage").text)
