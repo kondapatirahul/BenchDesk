@@ -128,6 +128,13 @@
 <form method="post" action="/watch/{{ item.id }}">{{ token() }}
 <button class="link" name="action" value="{{ 'stop' if item.watching else 'start' }}">{{ 'Stop watching' if item.watching else 'Watch availability' }}</button></form>
 {% endif %}
+{% if g.user.staff and not item.loan %}
+{% if item.last_seen %}<p>Last inspected {{ item.last_seen }} UTC</p>{% endif %}
+<details><summary>Inspect equipment</summary>
+<form method="post" action="/inspect/{{ item.id }}">{{ token() }}
+<label>Room where found<input name="room" maxlength="50" required></label>
+<p>The assigned room stays unchanged.</p><button>Record inspection</button></form></details>
+{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No equipment found.</p>{% endfor %}
