@@ -335,3 +335,18 @@ def register_csv(rows):
     for row in rows:
         writer.writerow([spreadsheet_cell(value) for value in row])
     return output.getvalue()
+
+
+@app.get("/loans.csv")
+def download():
+    require(staff=True)
+    rows = db().execute("""
+        SELECT a.tag,a.title,u.name,l.issued,l.due,l.returned FROM loans l
+        JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
+        ORDER BY l.id DESC
+    """)
+    return Response(
+        register_csv(rows),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=benchdesk-loans.csv"},
+    )
