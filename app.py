@@ -47,6 +47,11 @@ def health():
 def index():
     return render_template(
         "home.html",
+        categories=(
+            db().execute("SELECT DISTINCT category FROM assets ORDER BY category")
+            if g.user
+            else []
+        ),
         loans=active() if g.user else [],
         assets=catalog() if g.user else [],
     )
@@ -180,6 +185,12 @@ def catalog():
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
     args = [query, query]
+    category = request.args.get("category")
+    if category:
+        sql += " AND a.category=?"
+        args.append(category)
+    if request.args.get("free") == "1":
+        sql += " AND l.id IS NULL"
     return db().execute(sql + " ORDER BY a.title,a.tag", args).fetchall()
 
 
