@@ -78,3 +78,60 @@ def staff_account(name, password):
     except ValueError as error:
         raise click.ClickException(str(error)) from error
     click.echo("Staff account created.")
+
+
+@app.before_request
+def identify():
+    if request.endpoint == "static":
+        return
+    g.user = (
+        db()
+        .execute("SELECT id,name,staff FROM users WHERE id=?", (session.get("uid"),))
+        .fetchone()
+    )
+    if request.method == "POST":
+        token = request.form.get("csrf", "")
+        if not token or not secrets.compare_digest(
+            token.encode(), session.get("csrf", "").encode()
+        ):
+            abort(400)
+    session.setdefault("csrf", secrets.token_hex(24))
+
+
+def require(staff=False):
+    if not g.user or (staff and not g.user["staff"]):
+        abort(403)
+
+
+def back(message):
+    flash(message)
+    return redirect("/", code=303)
+
+
+@app.post("/register")
+def register():
+    try:
+        create_user(request.form["name"].strip(), request.form["password"])
+    except ValueError as error:
+        return back(str(error))
+    return back("Account ready. Sign in to borrow equipment.")
+
+
+@app.post("/login")
+def login():
+    user = (
+        db()
+        .execute("SELECT * FROM users WHERE name=?", (request.form["name"].strip(),))
+        .fetchone()
+    )
+    if not user or not check_password_hash(user["password"], request.form["password"]):
+        return back("Invalid username or password.")
+    session.clear()
+    session["uid"] = user["id"]
+    return redirect("/", code=303)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/", code=303)
