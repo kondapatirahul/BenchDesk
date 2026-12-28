@@ -442,6 +442,19 @@ class Desk(unittest.TestCase):
             snapshot(path, target)
         self.assertFalse(target.exists())
 
+    def test_backup_rejects_missing_source_database(self):
+        from snapshots import snapshot
+
+        source = app.config["DATABASE"].with_name("missing-source.sqlite3")
+        target = app.config["DATABASE"].with_name("missing-source-copy.sqlite3")
+        source.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+
+        with self.assertRaisesRegex(FileNotFoundError, "No desk database found"):
+            snapshot(source, target)
+
+        self.assertFalse(target.exists())
+
     def test_backup_rejects_missing_destination_directory(self):
         from snapshots import snapshot
 
