@@ -1,0 +1,22 @@
+{% extends "desk.html" %}
+{% block title %}Equipment kits{% endblock %}
+{% block content %}
+<p>Borrow matching equipment together. Each piece counts toward your three-item limit.</p>
+<!-- links -->
+{% if g.user.staff %}
+<details class="panel"><summary>Create a kit</summary>
+<form method="post" action="/kits">{{ csrf() }}
+<label>Kit name<input required name="name" maxlength="60" placeholder="Field recording"></label>
+<label>Asset tags, separated by commas<input name="tags" required placeholder="MIC-01, REC-02"></label>
+<button>Create kit</button></form></details>
+{% endif %}
+<!-- filters -->
+<div class="grid">
+{% for name,items in rows|groupby('name',case_sensitive=true) %}
+{% set kit=items[0] %}
+<article><small>{{ items|length }} PIECES</small><h2>{{ name }}</h2>
+<ul>{% for part in items %}<li>{{ part.tag }} · {{ part.title }}<!-- availability --></li>{% endfor %}</ul>
+<!-- actions -->
+</article>
+{% else %}<p>No kits found.</p>{% endfor %}</div>
+{% endblock %}
