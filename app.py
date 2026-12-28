@@ -95,9 +95,15 @@ def identify():
         return
     g.user = (
         db()
-        .execute("SELECT id,name,staff FROM users WHERE id=?", (session.get("uid"),))
+        .execute(
+            "SELECT id,name,staff,COALESCE(v.version,0) AS version FROM users LEFT JOIN session_versions v ON v.member=id WHERE id=?",
+            (session.get("uid"),),
+        )
         .fetchone()
     )
+    if g.user and g.user["version"] != session.get("version", 0):
+        session.clear()
+        g.user = None
     if request.method == "POST":
         token = request.form.get("csrf", "")
         if not token or not secrets.compare_digest(
@@ -130,13 +136,17 @@ def register():
 def login():
     user = (
         db()
-        .execute("SELECT * FROM users WHERE name=?", (request.form["name"].strip(),))
+        .execute(
+            "SELECT users.*,COALESCE(v.version,0) AS version FROM users LEFT JOIN session_versions v ON v.member=id WHERE name=?",
+            (request.form["name"].strip(),),
+        )
         .fetchone()
     )
     if not user or not check_password_hash(user["password"], request.form["password"]):
         return back("Invalid username or password.")
     session.clear()
     session["uid"] = user["id"]
+    session["version"] = user["version"]
     return redirect("/", code=303)
 
 
