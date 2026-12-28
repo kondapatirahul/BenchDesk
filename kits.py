@@ -266,3 +266,22 @@ def install(app, db, require, spreadsheet_cell):
             else "One or more pieces cannot be renewed."
         )
         return redirect(f"/kits/receipts/{batch}", code=303)
+
+    @app.post("/kits/<int:kit>/status")
+    def kit_status(kit):
+        require(staff=True)
+        action = request.form["action"]
+        if action not in ("archive", "restore"):
+            abort(400)
+        target = int(action == "archive")
+        with db() as conn:
+            result = conn.execute(
+                """
+                UPDATE kits SET archived=?,revision=revision+1
+                WHERE id=? AND archived<>? AND revision=?
+            """,
+                (target, kit, target, revision()),
+            )
+        if not result.rowcount:
+            return notice("Kit changed. Reload the list.")
+        return notice("Kit archived." if target else "Kit restored.")
