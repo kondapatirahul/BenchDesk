@@ -10,6 +10,10 @@
 <label>Asset tags, separated by commas<input name="tags" required placeholder="MIC-01, REC-02"></label>
 <button>Create kit</button></form></details>
 {% endif %}
+<form method="get" class="row panel">
+<label>Search kits<input name="q" placeholder="Kit, equipment or tag" value="{{ request.args.get('q','') }}"></label>
+<label><input type="checkbox" name="ready" value="1" {% if request.args.get('ready')=='1' %}checked{% endif %}> All pieces available</label>
+<button>Search</button><a href="/kits">Clear</a></form>
 <!-- filters -->
 <div class="grid">
 {% for name,items in rows|groupby('name',case_sensitive=true) %}
