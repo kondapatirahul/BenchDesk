@@ -144,3 +144,25 @@ class Desk(unittest.TestCase):
         with app.app_context(), db():
             db().execute("UPDATE loans SET issued='2020-01-01',due='2020-01-08'")
         self.assertIn(b"Overdue", self.client.get("/").data)
+
+    def test_history(self):
+        self.assertEqual(self.client.get("/history").status_code, 403)
+        self.checkout()
+        self.post("/receive/1")
+        self.assertIn(b"On time", self.client.get("/history").data)
+        self.user("sam")
+        self.assertNotIn(b"Camera", self.client.get("/history").data)
+        self.assertEqual(self.client.get("/history?key=-1").status_code, 400)
+
+    def test_history_pages(self):
+        self.setup_asset()
+        with app.app_context(), db():
+            for _ in range(21):
+                db().execute(
+                    "INSERT INTO loans(asset,borrower,issued,due,returned) VALUES(1,1,'2026-01-01','2026-01-08','2026-01-09')"
+                )
+        self.assertEqual(self.client.get("/history").data.count(b"Late return"), 20)
+        self.assertEqual(
+            self.client.get("/history?day=2026-01-09&key=2").data.count(b"Late return"),
+            1,
+        )
