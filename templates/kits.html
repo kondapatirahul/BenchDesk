@@ -16,6 +16,12 @@
 {% set kit=items[0] %}
 <article><small>{{ items|length }} PIECES</small><h2>{{ name }}</h2>
 <ul>{% for part in items %}<li>{{ part.tag }} · {{ part.title }}<!-- availability --></li>{% endfor %}</ul>
+{% if g.user.staff %}
+<details><summary>Edit kit</summary><form method="post" action="/kits/{{ kit.id }}/edit">{{ csrf() }}
+<input type="hidden" name="revision" value="{{ kit.revision }}">
+<label>Name<input required name="name" value="{{ kit.name }}" maxlength="60"></label>
+<label>Tags<input required name="tags" value="{{ items|map(attribute='tag')|join(', ') }}"></label>
+<button>Save changes</button></form></details>{% endif %}
 <!-- actions -->
 </article>
 {% else %}<p>No kits found.</p>{% endfor %}</div>
