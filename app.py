@@ -363,3 +363,23 @@ def private_pages(response):
         "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
     )
     return response
+
+
+@app.post("/favorites/<int:asset>")
+def favorite(asset):
+    require()
+    action = request.form["action"]
+    if action not in ("save", "remove"):
+        abort(400)
+    with db():
+        if not db().execute("SELECT 1 FROM assets WHERE id=?", (asset,)).fetchone():
+            abort(404)
+        sql = (
+            "INSERT OR IGNORE INTO favorites VALUES(?,?)"
+            if action == "save"
+            else "DELETE FROM favorites WHERE member=? AND asset=?"
+        )
+        db().execute(sql, (g.user["id"], asset))
+    return back(
+        "Equipment saved." if action == "save" else "Removed from saved equipment."
+    )
