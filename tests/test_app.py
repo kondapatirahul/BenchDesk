@@ -291,6 +291,75 @@ class Desk(unittest.TestCase):
         self.assertIn('data-location="Lab A · Shelf 2"', filtered)
         self.assertNotIn('data-tag="TRP-02"', filtered)
 
+    def test_clear_catalog_filters(self):
+        import re
+
+        def catalog_items(html):
+            return re.findall(
+                r"<small>[^<]+ / ([^<]+)</small>.*?<h3>([^<]+)</h3>",
+                html,
+                re.DOTALL,
+            )
+
+        self.user(staff=True)
+        self.post("/assets", tag="Z-01", title="Zapper", category="Media")
+        self.post("/assets", tag="M-01", title="Meter", category="Lab")
+        self.post("/assets", tag="L-01", title="Lamp", category="Lab")
+        self.post("/assets", tag="S-01", title="Scope", category="Lab")
+        self.post("/location/2", room="Lab A")
+        self.post("/location/3", room="Lab A")
+        self.post("/location/4", room="Lab A")
+        self.post("/borrow/3")
+        self.post("/watch/3", action="start")
+        self.post("/favorites/2", action="save")
+        self.post("/favorites/4", action="save")
+
+        # Apply all 7 supported catalog query parameters at once.
+        filtered_url = (
+            "/?q=e&category=Lab&room=Lab+A&free=1&saved=1&watching=1&sort=title_desc"
+        )
+        filtered_html = self.client.get(filtered_url).text
+        self.assertEqual(catalog_items(filtered_html), [])
+        self.assertIn('value="e"', filtered_html)
+        self.assertIn('value="Lab A"', filtered_html)
+        self.assertIn('value="title_desc" selected', filtered_html)
+
+        # Extract the Clear Filters link from the catalog form.
+        match = re.search(
+            r'<a href="([^"]+)" class="clear-filters" '
+            r'aria-label="Clear all catalog filters">Clear Filters</a>',
+            filtered_html,
+        )
+        self.assertIsNotNone(match)
+        clear_href = match.group(1)
+        self.assertEqual(clear_href, "/")
+        self.assertNotIn("?", clear_href)
+
+        # Following the link resets all filters and restores default A-Z ordering.
+        cleared_html = self.client.get(clear_href).text
+        self.assertEqual(
+            catalog_items(cleared_html),
+            [
+                ("L-01", "Lamp"),
+                ("M-01", "Meter"),
+                ("S-01", "Scope"),
+                ("Z-01", "Zapper"),
+            ],
+        )
+        self.assertIn('<input name="q" placeholder="Name or tag" value="">', cleared_html)
+        self.assertIn('<input name="room" value="" placeholder="Lab A">', cleared_html)
+        self.assertNotIn("<option selected>", cleared_html)
+        self.assertNotIn('value="title_desc" selected', cleared_html)
+        for param in ("free", "saved", "watching"):
+            self.assertRegex(
+                cleared_html,
+                rf'<input type="checkbox" name="{param}" value="1"\s*>',
+            )
+
+        # Default catalog pages remain unaffected on other routes.
+        self.assertIn('<a href="/repairs">Clear</a>', self.client.get("/repairs").text)
+        self.assertIn('<a href="/kits">Clear</a>', self.client.get("/kits").text)
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")
