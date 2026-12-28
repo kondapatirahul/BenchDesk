@@ -623,7 +623,9 @@ def issues():
         abort(400)
     rows = db().execute(
         """
-        SELECT i.*,o.name AS handler,a.title,a.tag,u.name AS author FROM issues i
+        SELECT i.*,o.name AS handler,
+        EXISTS(SELECT 1 FROM repairs WHERE asset=i.asset) AS held,
+        EXISTS(SELECT 1 FROM loans WHERE asset=i.asset AND returned IS NULL) AS borrowed,a.title,a.tag,u.name AS author FROM issues i
         JOIN assets a ON a.id=i.asset JOIN users u ON u.id=i.reporter
         LEFT JOIN users o ON o.id=i.owner
         WHERE (i.reporter=:member OR :staff=1) AND """
@@ -675,4 +677,26 @@ def close_issue(number):
         )
     return issue_notice(
         "Report closed." if result.rowcount else "Claim an open report first."
+    )
+
+
+@app.post("/issues/<int:number>/hold")
+def issue_hold(number):
+    require(staff=True)
+    reason = request.form["reason"].strip()
+    if not 1 <= len(reason) <= 100:
+        return issue_notice("Enter a staff note of up to 100 characters.")
+    try:
+        with db():
+            result = db().execute(
+                """
+                INSERT INTO repairs(asset,reason)
+                SELECT asset,? FROM issues WHERE id=? AND owner=? AND closed IS NULL
+            """,
+                (f"Case {number}: {reason}", number, g.user["id"]),
+            )
+    except sqlite3.IntegrityError:
+        return issue_notice("Check for a current loan or repair.")
+    return issue_notice(
+        "Repair hold placed." if result.rowcount else "Claim an open report first."
     )

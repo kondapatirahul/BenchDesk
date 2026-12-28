@@ -464,3 +464,21 @@ class Desk(unittest.TestCase):
             self.post("/issues/1/close", resolution="Not assigned").text,
         )
         self.assertIn("5–500", self.post("/issues/1/close", resolution=" ").text)
+
+    def test_hold_from_issue(self):
+        self.claim()
+        self.assertIn(
+            "Equipment under repair",
+            self.post("/issues/1/hold", reason="Staff only").text,
+        )
+        self.assertIn("Case 1: Staff only", self.client.get("/repairs").text)
+        self.assertNotIn("Staff only", self.client.get("/issues").text)
+        self.assertIn("unavailable", self.post("/borrow/1").text)
+
+    def test_loan_blocks_hold(self):
+        self.claim()
+        self.post("/borrow/1")
+        self.assertIn(
+            "current loan", self.post("/issues/1/hold", reason="inspect").text
+        )
+        self.assertIn("No repair records", self.client.get("/repairs").text)
