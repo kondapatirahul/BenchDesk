@@ -367,3 +367,33 @@ class Desk(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(path, target)
         self.assertFalse(target.exists())
+
+    def test_database_upgrade(self):
+        import sqlite3
+        from contextlib import closing
+
+        path = app.config["DATABASE"]
+        with closing(sqlite3.connect(path)) as legacy:
+            legacy.executescript("""
+                CREATE TABLE assets(id INTEGER PRIMARY KEY,tag TEXT,title TEXT,category TEXT);
+                CREATE TABLE repairs(asset INTEGER PRIMARY KEY,reason TEXT);
+                INSERT INTO assets VALUES(1,'LAB-1','Scope','Physics');
+                INSERT INTO repairs VALUES(1,'Calibration');
+            """)
+        for _ in range(2):
+            result = app.test_cli_runner().invoke(args=["check-db"])
+            self.assertEqual(0, result.exit_code, result.output)
+        with app.app_context():
+            rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
+            self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
+            self.assertEqual(2, db().execute("PRAGMA user_version").fetchone()[0])
+
+    def test_reject_future_version(self):
+        import sqlite3
+        from contextlib import closing
+
+        with closing(sqlite3.connect(app.config["DATABASE"])) as future:
+            future.execute("PRAGMA user_version=99")
+        result = app.test_cli_runner().invoke(args=["check-db"])
+        self.assertIn("newer BenchDesk", result.output)
+        self.assertNotEqual(0, result.exit_code)
