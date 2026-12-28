@@ -226,3 +226,21 @@ class Desk(unittest.TestCase):
         self.post("/borrow/1")
         self.user("tara")
         self.assertIn("unavailable", self.post("/renew/2").text)
+
+    def test_capacity(self):
+        self.checkout()
+        for i in range(2, 5):
+            self.asset(str(i))
+            result = self.post(f"/borrow/{i}")
+        self.assertIn("Three loans", result.text)
+        self.post("/receive/1")
+        self.assertIn("Checked out", self.post("/borrow/4").text)
+
+    def test_overdue_block(self):
+        self.checkout()
+        self.asset("NEW")
+        with app.app_context(), db():
+            db().execute("UPDATE loans SET issued='2001-01-01',due='2001-01-08'")
+        self.assertIn("Return overdue", self.post("/borrow/2").text)
+        self.user("uma")
+        self.assertIn("Checked out", self.post("/borrow/2").text)
