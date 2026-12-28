@@ -48,3 +48,10 @@ def verify(connection):
         required.add("inspections")
     if not required <= tables:
         raise ValueError("Missing desk tables.")
+
+
+def verify_file(path):
+    uri = Path(path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        verify(connection)
+        return connection.execute("PRAGMA user_version").fetchone()[0]

@@ -873,3 +873,16 @@ def inspection_export():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=inspections.csv"},
     )
+
+
+@app.cli.command("verify-backup")
+@click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def verify_backup(source):
+    """Check a backup in read-only mode without applying migrations."""
+    from snapshots import verify_file
+
+    try:
+        version = verify_file(source)
+    except (sqlite3.Error, OSError, ValueError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(f"Backup verified. Schema version {version}.")
