@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair history · BenchDesk</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
+<main><h1>Repair history</h1>
+<form class="row panel" method="get"><label>Asset tag<input name="tag" value="{{ tag }}"></label>
+<button>Find repairs</button><a href="/repairs">Clear</a></form>
+<p>Latest 100 entries · UTC</p>
+{% for row in rows %}
+<article class="panel"><strong>{{ row.tag }} · {{ row.title }}</strong>
+<p>{{ row.note }}</p>
+Opened {{ row.opened or 'before tracking began' }} · {{ 'Closed ' ~ row.closed if row.closed else 'In progress' }}
+</article>{% else %}<p>No repair records.</p>{% endfor %}
+</main></body></html>

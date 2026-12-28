@@ -430,3 +430,18 @@ def location(asset):
         if not result.rowcount:
             abort(404)
     return back("Location updated.")
+
+
+@app.get("/repairs")
+def repairs():
+    require(staff=True)
+    tag = request.args.get("tag", "").strip()
+    rows = db().execute(
+        """
+        SELECT h.*,a.tag,a.title FROM repair_log h JOIN assets a ON a.id=h.asset
+        WHERE ?='' OR a.tag=? COLLATE NOCASE
+        ORDER BY h.id DESC LIMIT 100
+    """,
+        (tag, tag),
+    )
+    return render_template("repairs.html", rows=rows, tag=tag)
