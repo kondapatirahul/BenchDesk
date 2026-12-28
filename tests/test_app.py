@@ -341,3 +341,29 @@ class Desk(unittest.TestCase):
                 "/password", current="test-pass-123", new="abc", confirm="abc"
             ).text,
         )
+
+    def test_backup(self):
+        import sqlite3
+        from contextlib import closing
+
+        self.checkout()
+        target = app.config["DATABASE"].with_name("copy.sqlite3")
+        runner = app.test_cli_runner()
+        result = runner.invoke(args=["backup", str(target)])
+        self.assertEqual(0, result.exit_code, result.output)
+        self.post("/receive/1")
+        self.assertIn(
+            "already exists", runner.invoke(args=["backup", str(target)]).output
+        )
+        with closing(sqlite3.connect(target)) as copy:
+            self.assertIsNone(copy.execute("SELECT returned FROM loans").fetchone()[0])
+
+    def test_bad_backup(self):
+        from snapshots import snapshot
+
+        path = app.config["DATABASE"]
+        path.touch()
+        target = path.with_name("bad.sqlite3")
+        with self.assertRaises(ValueError):
+            snapshot(path, target)
+        self.assertFalse(target.exists())

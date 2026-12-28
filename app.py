@@ -544,3 +544,20 @@ def password_change():
         )
     session.clear()
     return back("Password changed. Sign in again.")
+
+
+@app.cli.command("backup")
+@click.argument("destination", type=click.Path(dir_okay=False, path_type=Path))
+def backup(destination):
+    """Save a verified copy. Keep it private because it contains member data."""
+    from snapshots import snapshot
+
+    try:
+        snapshot(app.config["DATABASE"], destination)
+    except FileExistsError as error:
+        raise click.ClickException(
+            "Choose a new file. Destination already exists."
+        ) from error
+    except (ValueError, sqlite3.Error, OSError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo("Verified backup saved.")
