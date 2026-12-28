@@ -224,7 +224,7 @@ def active():
         db()
         .execute(
             """
-        SELECT l.*,a.title,a.tag,u.name FROM loans l
+        SELECT l.*,e.renewed,a.title,a.tag,u.name FROM loans l LEFT JOIN extensions e ON e.loan=l.id
         JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
         WHERE l.returned IS NULL AND (l.borrower=? OR ?=1)
         ORDER BY l.due,l.id
@@ -382,4 +382,23 @@ def favorite(asset):
         db().execute(sql, (g.user["id"], asset))
     return back(
         "Equipment saved." if action == "save" else "Removed from saved equipment."
+    )
+
+
+@app.post("/renew/<int:loan>")
+def renew(loan):
+    require()
+    day = date.today().isoformat()
+    with db():
+        result = db().execute(
+            """
+            INSERT INTO extensions(loan,original_due,renewed)
+            SELECT id,due,? FROM loans WHERE id=? AND borrower=?
+            AND returned IS NULL AND due>=?
+            ON CONFLICT(loan) DO NOTHING
+        """,
+            (day, loan, g.user["id"], day),
+        )
+    return back(
+        "Renewed for seven days." if result.rowcount else "Renewal unavailable."
     )
