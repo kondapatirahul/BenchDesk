@@ -312,3 +312,26 @@ def history():
         abort(400)
     rows = completed((day.isoformat(), key))
     return render_template("history.html", rows=rows[:20], more=len(rows) > 20)
+
+
+import csv
+import io
+from flask import Response
+
+
+def spreadsheet_cell(value):
+    text = str(value) if value is not None else ""
+    if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(
+        ("\t", "\r", "\n")
+    ):
+        return "'" + text
+    return text
+
+
+def register_csv(rows):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Tag", "Equipment", "Borrower", "Issued", "Due", "Returned"])
+    for row in rows:
+        writer.writerow([spreadsheet_cell(value) for value in row])
+    return output.getvalue()
