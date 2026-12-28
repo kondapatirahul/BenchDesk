@@ -38,3 +38,9 @@ BEGIN SELECT RAISE(ABORT,'On loan'); END;
 
 CREATE INDEX IF NOT EXISTS closed_loans ON loans(returned DESC,id DESC)
 WHERE returned IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS favorites (
+ member INTEGER NOT NULL REFERENCES users(id),
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ PRIMARY KEY(member,asset)
+);

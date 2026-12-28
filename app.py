@@ -180,11 +180,13 @@ def add_asset():
 def catalog():
     query = request.args.get("q", "").strip().lower()
     sql = """
-        SELECT a.*, l.id AS loan, r.reason FROM assets a LEFT JOIN repairs r ON a.id=r.asset
+        SELECT a.*, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
         WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
     """
-    args = [query, query]
+    args = [g.user["id"], query, query]
+    if request.args.get("saved") == "1":
+        sql += " AND f.member IS NOT NULL"
     category = request.args.get("category")
     if category:
         sql += " AND a.category=?"
@@ -361,3 +363,23 @@ def private_pages(response):
         "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
     )
     return response
+
+
+@app.post("/favorites/<int:asset>")
+def favorite(asset):
+    require()
+    action = request.form["action"]
+    if action not in ("save", "remove"):
+        abort(400)
+    with db():
+        if not db().execute("SELECT 1 FROM assets WHERE id=?", (asset,)).fetchone():
+            abort(404)
+        sql = (
+            "INSERT OR IGNORE INTO favorites VALUES(?,?)"
+            if action == "save"
+            else "DELETE FROM favorites WHERE member=? AND asset=?"
+        )
+        db().execute(sql, (g.user["id"], asset))
+    return back(
+        "Equipment saved." if action == "save" else "Removed from saved equipment."
+    )
