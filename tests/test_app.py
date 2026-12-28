@@ -270,6 +270,16 @@ class Desk(unittest.TestCase):
         )
         self.assertNotIn("Battery", self.client.get("/repairs?tag=OTHER").text)
 
+    def test_repair_history_tag_filter_trims_whitespace(self):
+        self.setup_asset()
+        self.post("/repair/1", reason="Loose connector")
+
+        response = self.client.get("/repairs?tag=%20cam-01%20")
+
+        self.assertEqual(200, response.status_code)
+        self.assertIn("Loose connector", response.text)
+        self.assertIn("CAM-01", response.text)
+
     def test_repair_visibility(self):
         self.setup_asset()
         self.post("/repair/1", reason="<em>note</em>")
