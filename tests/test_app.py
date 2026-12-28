@@ -244,3 +244,16 @@ class Desk(unittest.TestCase):
         self.assertIn("Return overdue", self.post("/borrow/2").text)
         self.user("uma")
         self.assertIn("Checked out", self.post("/borrow/2").text)
+
+    def test_move(self):
+        self.setup_asset()
+        self.post("/location/1", room="West", shelf="A2")
+        self.assertIn("A2", self.client.get("/?room=west").text)
+        self.post("/location/1", room="East")
+        self.assertIn("No equipment found", self.client.get("/?room=west").text)
+        self.assertIn("Check room", self.post("/location/1", room=" ").text)
+
+    def test_move_permissions(self):
+        self.setup_asset()
+        self.user("mia")
+        self.assertEqual(403, self.post("/location/1", room="Hall").status_code)
