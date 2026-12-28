@@ -33,6 +33,13 @@
 {% endfor %}
 </div>
 {% else %}
+{% if ready %}
+<section class="notice" aria-label="Availability alerts">
+<strong>Back at the desk · {{ ready|length }}</strong>
+<ul>{% for row in ready[:3] %}<li>{{ row.title }} · {{ row.tag }}</li>{% endfor %}</ul>
+<a href="/?watching=1&amp;free=1">View available watches</a>
+<p>These items are available now. Watching does not reserve them.</p>
+</section>{% endif %}
 <h2>Welcome, {{ g.user.name }}</h2>
 {% if g.user.staff %}
 <details class="panel"><summary>Add equipment</summary>
