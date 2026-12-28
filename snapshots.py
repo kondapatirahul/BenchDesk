@@ -52,6 +52,18 @@ def verify(connection):
         required.update(("kit_batches", "kit_loans"))
     if not required <= tables:
         raise ValueError("Missing desk tables.")
+    verify_kits(connection, version)
+
+
+def verify_kits(connection, version):
+    if version < 6:
+        return
+    invalid = connection.execute("""
+        SELECT k.id FROM kits k LEFT JOIN kit_items p ON k.id=p.kit
+        GROUP BY k.id HAVING COUNT(p.asset) NOT BETWEEN 2 AND 3 LIMIT 1
+    """).fetchone()
+    if invalid:
+        raise ValueError(f"Invalid component count for kit {invalid[0]}.")
 
 
 def verify_file(path):
