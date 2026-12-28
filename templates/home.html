@@ -96,6 +96,9 @@
 <label><input type="checkbox" name="saved" value="1" {% if request.args.get('saved')=='1' %}checked{% endif %}> Saved only</label>
 <label>Room<input name="room" value="{{ request.args.get('room','') }}" placeholder="Lab A"></label>
 <label><input type="checkbox" name="watching" value="1" {% if request.args.get('watching')=='1' %}checked{% endif %}> Watching</label>
+<label>Sort<select name="sort"><option value="">Equipment Name: A–Z</option>
+<option value="title_desc" {% if request.args.get('sort')=='title_desc' %}selected{% endif %}>Equipment Name: Z–A</option>
+</select></label>
 <button>Search</button><a href="/">Clear</a>
 </form>
 <!-- filters -->

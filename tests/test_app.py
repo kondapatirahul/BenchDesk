@@ -114,6 +114,94 @@ class Desk(unittest.TestCase):
         self.checkout()
         self.assertIn(b"No equipment", self.client.get("/?free=1").data)
 
+    def test_catalog_sort_reverse_alphabetical(self):
+        import re
+
+        def catalog_items(query=""):
+            html = self.client.get("/" + query).text
+            return re.findall(
+                r"<small>[^<]+ / ([^<]+)</small>\s*<h3>([^<]+)</h3>", html
+            )
+
+        self.user(staff=True)
+        self.asset("CAM-02", "Camera")
+        self.asset("TRP-01", "Tripod")
+        self.asset("CAM-01", "Camera")
+        self.asset("AMP-01", "Amplifier")
+
+        expected_default = [
+            ("AMP-01", "Amplifier"),
+            ("CAM-01", "Camera"),
+            ("CAM-02", "Camera"),
+            ("TRP-01", "Tripod"),
+        ]
+        self.assertEqual(catalog_items(), expected_default)
+        self.assertEqual(
+            catalog_items("?sort=title;DROP%20TABLE%20assets--"), expected_default
+        )
+
+        desc_html = self.client.get("/?sort=title_desc").text
+        self.assertIn('value="title_desc" selected', desc_html)
+        self.assertEqual(
+            catalog_items("?sort=title_desc"),
+            [
+                ("TRP-01", "Tripod"),
+                ("CAM-01", "Camera"),
+                ("CAM-02", "Camera"),
+                ("AMP-01", "Amplifier"),
+            ],
+        )
+
+    def test_catalog_sort_with_filters(self):
+        import re
+
+        def catalog_items(query):
+            html = self.client.get("/" + query).text
+            return re.findall(
+                r"<small>[^<]+ / ([^<]+)</small>\s*<h3>([^<]+)</h3>", html
+            )
+
+        self.user(staff=True)
+        self.post("/assets", tag="M-01", title="Meter", category="Lab")
+        self.post("/assets", tag="S-01", title="Scope", category="Lab")
+        self.post("/assets", tag="T-01", title="Tripod", category="Media")
+        self.post("/assets", tag="Z-01", title="Zapper", category="Lab")
+        self.post("/assets", tag="L-01", title="Lamp", category="Lab")
+
+        self.post("/location/1", room="Lab A")
+        self.post("/location/2", room="Lab A")
+        self.post("/location/3", room="Lab A")
+        self.post("/location/4", room="Lab B")
+        self.post("/location/5", room="Lab A")
+
+        # Borrow Lamp (asset 5) so it is unavailable and can be watched.
+        self.post("/borrow/5")
+        self.post("/watch/5", action="start")
+        # Save Meter (asset 1) and Scope (asset 2).
+        self.post("/favorites/1", action="save")
+        self.post("/favorites/2", action="save")
+
+        # Category + room + available only + sort Z-A
+        self.assertEqual(
+            catalog_items("?category=Lab&room=Lab+A&free=1&sort=title_desc"),
+            [("S-01", "Scope"), ("M-01", "Meter")],
+        )
+        # Search query + sort Z-A
+        self.assertEqual(
+            catalog_items("?q=e&category=Lab&room=Lab+A&sort=title_desc"),
+            [("S-01", "Scope"), ("M-01", "Meter")],
+        )
+        # Saved only + sort Z-A
+        self.assertEqual(
+            catalog_items("?saved=1&sort=title_desc"),
+            [("S-01", "Scope"), ("M-01", "Meter")],
+        )
+        # Watching + sort Z-A
+        self.assertEqual(
+            catalog_items("?watching=1&sort=title_desc"),
+            [("L-01", "Lamp")],
+        )
+
     def test_repairs(self):
         self.setup_asset()
         self.post("/repair/1", reason="Broken lens")

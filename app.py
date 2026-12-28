@@ -222,7 +222,11 @@ def catalog():
         args.append(category)
     if request.args.get("free") == "1":
         sql += " AND l.id IS NULL AND r.asset IS NULL"
-    return db().execute(sql + " ORDER BY a.title,a.tag", args).fetchall()
+    sort = request.args.get("sort", "")
+    order = {
+        "title_desc": " ORDER BY a.title DESC,a.tag",
+    }.get(sort, " ORDER BY a.title,a.tag")
+    return db().execute(sql + order, args).fetchall()
 
 
 from datetime import date, timedelta
