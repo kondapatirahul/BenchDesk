@@ -166,3 +166,24 @@ class Desk(unittest.TestCase):
             self.client.get("/history?day=2026-01-09&key=2").data.count(b"Late return"),
             1,
         )
+
+    def test_export(self):
+        import csv
+        import io
+
+        self.user(staff=True)
+        self.asset(title="=test,quoted")
+        self.post("/borrow/1")
+        response = self.client.get("/loans.csv")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        rows = list(csv.reader(io.StringIO(response.text)))
+        self.assertEqual(rows[1][:3], ["CAM-01", "'=test,quoted", "alex"])
+        self.assertEqual(rows[1][-1], "")
+        self.user("nina")
+        self.assertEqual(self.client.get("/loans.csv").status_code, 403)
+
+    def test_formula_prefix(self):
+        from app import spreadsheet_cell
+
+        for cell in [" +1", "@test", "-5", "=123", "\tname"]:
+            self.assertEqual(spreadsheet_cell(cell), "'" + cell)
