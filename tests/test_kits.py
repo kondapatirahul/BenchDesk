@@ -76,6 +76,11 @@ class Kits(unittest.TestCase):
         self.assertIn("Camera", self.client.get("/kits?q=mic").text)
         self.assertIn("No kits", self.client.get("/kits?q=%25").text)
 
+    def test_unicode_casefold_search(self):
+        self.post("/kits", name="Stra\u00dfe Kit", tags="CAM,MIC")
+        self.assertIn("Stra\u00dfe Kit", self.client.get("/kits?q=STRASSE").text)
+        self.assertIn("Stra\u00dfe Kit", self.client.get("/kits?q=STRASSE%20KIT").text)
+
     def test_ready_filter(self):
         self.create()
         self.post("/repair/1", reason="Lens")
