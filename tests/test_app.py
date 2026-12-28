@@ -303,6 +303,14 @@ class Desk(unittest.TestCase):
         self.assertIn(r"\,\;\nBEGIN:VEVENT", text.replace("\r\n ", ""))
         self.assertTrue(all(len(line.encode()) <= 75 for line in text.split("\r\n")))
 
+    def test_calendar_backslash_and_carriage_return_escaping(self):
+        from reminders import calendar
+
+        text = calendar([
+            dict(id=2, due="2028-03-01", title="Mic\\Stand\rTag", tag="CAM-01")
+        ])
+        self.assertIn(r"SUMMARY:Return Mic\\Stand\nTag (CAM-01)", text)
+
     def test_personal_calendar(self):
         self.checkout()
         self.assertIn("CAM-01", self.client.get("/returns.ics").text)
