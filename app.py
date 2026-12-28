@@ -533,19 +533,51 @@ def location(asset):
     return back("Location updated.")
 
 
+def repair_rows(tag, limit=None):
+    sql = """
+        SELECT h.*,a.tag,a.title FROM repair_log h JOIN assets a ON a.id=h.asset
+        WHERE ?='' OR a.tag=? COLLATE NOCASE
+        ORDER BY h.id DESC
+    """
+    if limit is not None:
+        return db().execute(sql + " LIMIT ?", (tag, tag, limit))
+    return db().execute(sql, (tag, tag))
+
+
 @app.get("/repairs")
 def repairs():
     require(staff=True)
     tag = request.args.get("tag", "").strip()
-    rows = db().execute(
-        """
-        SELECT h.*,a.tag,a.title FROM repair_log h JOIN assets a ON a.id=h.asset
-        WHERE ?='' OR a.tag=? COLLATE NOCASE
-        ORDER BY h.id DESC LIMIT 100
-    """,
-        (tag, tag),
+    return render_template("repairs.html", rows=repair_rows(tag, 100), tag=tag)
+
+
+@app.get("/repairs.csv")
+def repairs_export():
+    require(staff=True)
+    tag = request.args.get("tag", "").strip()
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"])
+    for row in repair_rows(tag):
+        status = "Closed" if row["closed"] else "In progress"
+        writer.writerow(
+            [
+                spreadsheet_cell(value)
+                for value in (
+                    row["tag"],
+                    row["title"],
+                    row["note"],
+                    status,
+                    row["opened"],
+                    row["closed"],
+                )
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=repairs.csv"},
     )
-    return render_template("repairs.html", rows=rows, tag=tag)
 
 
 def inventory_summary():
