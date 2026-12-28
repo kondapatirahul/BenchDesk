@@ -105,6 +105,8 @@ class Desk(unittest.TestCase):
     def test_search(self):
         self.setup_asset()
         self.assertIn(b"Camera", self.client.get("/?q=cam-0&category=Media").data)
+        self.asset("STR-01", "Stra\u00dfe Lens")
+        self.assertIn("Stra\u00dfe Lens".encode(), self.client.get("/?q=STRASSE").data)
         for query in ["q=%25", "category=Books", "q=tripod"]:
             self.assertIn(b"No equipment", self.client.get("/?" + query).data)
 

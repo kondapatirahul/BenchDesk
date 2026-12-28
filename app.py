@@ -27,6 +27,11 @@ def db():
     if "conn" not in g:
         g.conn = sqlite3.connect(app.config["DATABASE"])
         g.conn.row_factory = sqlite3.Row
+        g.conn.create_function(
+            "unicode_casefold",
+            1,
+            lambda value: value.casefold() if isinstance(value, str) else "",
+        )
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
         if version > 7:
@@ -196,11 +201,11 @@ def add_asset():
 
 
 def catalog():
-    query = request.args.get("q", "").strip().lower()
+    query = request.args.get("q", "").strip().casefold()
     sql = """
         SELECT a.*, (SELECT inspected FROM inspections WHERE asset=a.id ORDER BY id DESC LIMIT 1) AS last_seen, w.member AS watching, loc.room,loc.shelf, f.member AS saved, l.id AS loan, r.reason FROM assets a LEFT JOIN watches w ON w.asset=a.id AND w.member=? LEFT JOIN locations loc ON loc.asset=a.id LEFT JOIN favorites f ON f.asset=a.id AND f.member=? LEFT JOIN repairs r ON a.id=r.asset
         LEFT JOIN loans l ON a.id=l.asset AND l.returned IS NULL
-        WHERE (instr(lower(a.title),?) OR instr(lower(a.tag),?))
+        WHERE (instr(unicode_casefold(a.title),?) OR instr(unicode_casefold(a.tag),?))
     """
     args = [g.user["id"], g.user["id"], query, query]
     if request.args.get("watching") == "1":
