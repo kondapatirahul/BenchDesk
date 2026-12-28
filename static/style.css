@@ -1,0 +1,20 @@
+* {box-sizing:border-box}
+body {margin:auto;max-width:1120px;padding:0 5% 4rem;background:#f5f5ef;color:#153933;font:16px/1.55 system-ui}
+header, .row {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header {padding:1.5rem 0;font-size:1.15rem}
+header span {color:#d55b28;font-size:1.5rem}
+.hero {background:radial-gradient(circle at 94% 12%,#28685a 0 15%,transparent 15.2%),#103e36;color:white;padding:clamp(24px,6vw,76px);border-radius:24px}
+small {font-weight:750;letter-spacing:.1em}
+.hero small {color:#c5f080}
+h1 {font-size:clamp(2rem,6vw,4.6rem);letter-spacing:-.05em;line-height:1.01;margin:.45em 0}
+p {max-width:46ch}
+a {color:inherit}
+.grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin:20px 0}
+article,.panel {background:white;border:1px solid #dae2da;border-radius:18px;padding:22px;overflow-wrap:anywhere}
+input,select,button {font:inherit;max-width:100%;border:1px solid #b7c6bc;border-radius:9px;padding:10px 14px}
+input,select {display:block;width:100%;margin:.25rem 0 1rem}
+button {cursor:pointer;color:white;background:#145349;border-color:transparent;font-weight:650}
+button:hover {background:#226c58}
+:focus-visible {outline:3px solid #ed8136;outline-offset:3px}
+h2,h3 {line-height:1.2}
+.notice {background:#e0efbb;padding:14px;border-radius:12px}
