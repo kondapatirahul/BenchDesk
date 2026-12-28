@@ -676,3 +676,25 @@ def close_issue(number):
     return issue_notice(
         "Report closed." if result.rowcount else "Claim an open report first."
     )
+
+
+@app.post("/issues/<int:number>/hold")
+def issue_hold(number):
+    require(staff=True)
+    reason = request.form["reason"].strip()
+    if not 1 <= len(reason) <= 100:
+        return issue_notice("Enter a staff note of up to 100 characters.")
+    try:
+        with db():
+            result = db().execute(
+                """
+                INSERT INTO repairs(asset,reason)
+                SELECT asset,? FROM issues WHERE id=? AND owner=? AND closed IS NULL
+            """,
+                (f"Case {number}: {reason}", number, g.user["id"]),
+            )
+    except sqlite3.IntegrityError:
+        return issue_notice("Check for a current loan or repair.")
+    return issue_notice(
+        "Repair hold placed." if result.rowcount else "Claim an open report first."
+    )
