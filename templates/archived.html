@@ -2,6 +2,7 @@
 {% block title %}Archived Equipment Kits{% endblock %}
 {% block content %}
 <a href="/kits">Active kits</a>
+<p>Review archived equipment kits and restore them when they are needed again.</p>
 {% for kit in rows %}
 <article class="panel row"><strong>{{ kit.name }} · {{ kit.total }} pieces</strong>
 <form method="post" action="/kits/{{ kit.id }}/status">{{ csrf() }}
