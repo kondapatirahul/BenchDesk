@@ -3,7 +3,7 @@
 {% block content %}
 <nav class="panel row"><a href="/kits">Kit catalog</a><a href="/kits/usage.csv">Export CSV</a>
 <!-- download --></nav>
-<p>All checkouts grouped under each kit’s current name.</p>
+<p>Track kit checkouts, borrower activity, open loans, and outstanding equipment in one place.</p>
 <div class="grid">{% for row in rows %}
 <article><small>{{ row.status }}</small><h2>{{ row.name }}</h2>
 <p>Checkouts · {{ row.batches }}<br>Distinct borrowers · {{ row.borrowers }}</p>
