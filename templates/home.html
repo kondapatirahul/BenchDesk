@@ -116,7 +116,7 @@
 <option value="title_desc" {% if request.args.get('sort')=='title_desc' %}selected{% endif %}>Equipment Name: Z–A</option>
 <option value="category_asc" {% if request.args.get('sort')=='category_asc' %}selected{% endif %}>Category: A–Z</option>
 </select></label>
-<button>Search</button><a href="{{ url_for('index') }}" class="clear-filters" aria-label="Clear all catalog filters">Clear Filters</a>
+<button>Search Equipment</button><a href="{{ url_for('index') }}" class="clear-filters" aria-label="Clear all catalog filters">Clear Filters</a>
 </form>
 <!-- filters -->
 <div class="grid">
