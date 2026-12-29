@@ -4,7 +4,7 @@
 <body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
 <main><h1>Repair history</h1>
 <form class="row panel" method="get"><label>Asset tag<input name="tag" value="{{ tag }}"></label>
-<label>Reason<input name="q" value="{{ q }}" placeholder="Search reasons"></label>
+<label>Reason<input name="q" value="{{ q }}" placeholder="Enter repair reason or keyword"></label>
 <label>From Date<input type="date" name="from_date" value="{{ from_date }}"></label>
 <label>To Date<input type="date" name="to_date" value="{{ to_date }}"></label>
 <button>Find repairs</button><a href="{{ url_for('repairs') }}" class="clear-filters" aria-label="Clear repair history filters">Clear Filters</a></form>
