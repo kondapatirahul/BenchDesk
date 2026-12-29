@@ -1,0 +1,17 @@
+{% extends "desk.html" %}{% block title %}{{ 'Create account' if signup else 'Sign in' }}{% endblock %}
+{% block content %}
+<div class="auth"><aside><small>BENCHDESK / CAMPUS LIBRARY</small><img src="/static/camera.svg" alt=""></aside>
+<form method="post" action="{{ '/register' if signup else '/login' }}">{{ csrf() }}
+<input type="hidden" name="portal" value="1">
+{% if selected %}<input type="hidden" name="selected" value="{{ selected }}">{% endif %}
+<small>{{ 'NEW MEMBER' if signup else roles[selected][0]|upper if selected else 'ALL ACCOUNTS' }}</small>
+<h1>{{ 'Create account' if signup else 'Sign in' }}</h1>
+{% if selected %}<p>{{ roles[selected][1] }} <a href="/login#roles">Switch role</a></p>{% elif not signup %}<p>Use your account below or <a href="#roles">choose a role</a>.</p>{% endif %}
+<label>Username<input name="name" autocomplete="username" required minlength="3" maxlength="32" placeholder="Your username"></label>
+{% if signup %}<p>Use letters, digits, hyphens or underscores. Choose a password of 10–128 characters.</p>{% endif %}
+<label>Password<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="{{ 'new-password' if signup else 'current-password' }}" placeholder="Your password"></label>
+<button>{{ 'Create account' if signup else 'Sign in' }} →</button>
+<p>{% if signup %}Already registered? <a href="/login">Sign in</a>{% else %}New to BenchDesk? <a href="/register">Create account</a>{% endif %}</p>
+</form></div>
+{% if not selected and not signup %}{% include "roles.html" %}{% endif %}
+{% endblock %}

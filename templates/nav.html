@@ -1,0 +1,13 @@
+<header class="site">
+<a class="brand" href="{{ '/dashboard' if g.user else '/' }}"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#123f38"/><path d="M10 11h8v18h-8zm11 0h9v7h-9zm0 10h9v8h-9z" fill="#d5fc79"/></svg>BenchDesk</a>
+<nav>
+{% if g.user %}
+{% if g.user.role in ['member','staff'] or not g.user.role %}<a href="/member">My desk</a>{% if g.user.staff %}<a href="/staff">Staff</a><a href="/inventory">Inventory</a>{% endif %}
+<a href="/#catalog">Catalog</a><a href="/kits">Kits</a><a href="/issues">Reports</a>
+{% else %}<a href="/dashboard">Dashboard</a><a href="#security">Password</a>{% endif %}
+{% else %}<a href="/#how">How it works</a><a href="/login">Sign in</a>{% endif %}
+</nav>
+{% if g.user %}
+<form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}"><small>{{ roles[g.user.role][0] if g.user.role else 'Member' }}</small> <button>Sign out</button></form>
+{% else %}<a class="btn" href="/register">Create account →</a>{% endif %}
+</header>

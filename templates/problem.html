@@ -1,0 +1,2 @@
+{% extends "desk.html" %}{% block title %}Request {{ code }}{% endblock %}
+{% block content %}<article><h2>{{ reason }}</h2><a href="{{ '/dashboard' if g.user else '/login' }}">{{ 'Back to dashboard' if g.user else 'Sign in' }}</a></article>{% endblock %}

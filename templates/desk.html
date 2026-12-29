@@ -3,8 +3,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} · BenchDesk</title>
 <link rel="stylesheet" href="/static/style.css"></head>
-<body><header><strong>BenchDesk</strong><a href="/" aria-label="Return to BenchDesk home page">Back to desk</a></header>
+<script src="/static/focus.js" defer></script>
+<body>{% include "nav.html" %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
-<main><h1>{{ self.title() }}</h1>
+<main>{% if request.endpoint not in ("index","account","overview","role_login","workspace") %}<h1>{{ self.title() }}</h1>{% endif %}
 {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}</main></body></html>

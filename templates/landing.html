@@ -1,0 +1,16 @@
+{% extends "desk.html" %}{% block title %}Campus equipment library{% endblock %}
+{% block content %}
+<section class="splash">
+<div><small><i></i> CAMPUS EQUIPMENT LIBRARY</small>
+<h1>Big ideas.<br><em>Shared gear.</em></h1>
+<p>Find equipment for your next project, borrow a complete kit and keep every return date in one place.</p>
+<div class="buttons"><a class="btn lime" href="/register">Get started →</a><a href="/login">Sign in →</a></div></div>
+<img src="/static/camera.svg" alt="Illustrated film camera with a numbered equipment tag">
+</section>
+{% include "roles.html" %}<section id="how"><small>HOW IT WORKS</small><h2>From shelf to project in three steps</h2>
+<div class="grid steps">
+<article><b>01</b><h3>Find your gear</h3><p>Search by room, tag or category. Save favorites and watch items that are out on loan.</p></article>
+<article><b>02</b><h3>Borrow for seven days</h3><p>Check out up to three items or choose a kit. Every piece counts toward your limit.</p></article>
+<article><b>03</b><h3>Bring it back</h3><p>Download your due dates, renew eligible loans once and return equipment to the lab desk.</p></article>
+</div></section>
+{% endblock %}

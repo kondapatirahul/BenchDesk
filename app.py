@@ -36,12 +36,12 @@ def db():
         )
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 7:
+        if version > 8:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 7:
+        if version < 8:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=7;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=8;\nCOMMIT;"
             )
     return g.conn
 
@@ -59,6 +59,8 @@ def health():
 
 @app.get("/")
 def index():
+    if not g.user:
+        return render_template("landing.html")
     loans = active() if g.user else []
     overdue_only = request.args.get("overdue_only") == "1"
     due_today = request.args.get("due_today") == "1"
@@ -105,17 +107,33 @@ from flask import abort, request, session, flash, redirect
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
-def create_user(name, password, staff=False):
+def create_user(name, password, staff=False, *, role=None, actor=None):
+    role = role or ("staff" if staff else "member")
+    if role not in ROLES:
+        raise ValueError("Unknown account type.")
+    staff = role == "staff"
     if not re.fullmatch(r"[a-zA-Z0-9_-]{3,32}", name) or not 10 <= len(password) <= 128:
         raise ValueError(
             "Use 3–32 letters, numbers, underscores or hyphens and a 10–128 character password."
         )
     try:
         with db():
-            db().execute(
-                "INSERT INTO users(name,password,staff) VALUES(?,?,?)",
-                (name, generate_password_hash(password), staff),
+            new_id = (
+                db()
+                .execute(
+                    "INSERT INTO users(name,password,staff) VALUES(?,?,?)",
+                    (name, generate_password_hash(password), staff),
+                )
+                .lastrowid
             )
+            db().execute(
+                "INSERT INTO access_profiles(member,role) VALUES(?,?)", (new_id, role)
+            )
+            if actor:
+                db().execute(
+                    "INSERT INTO activity(actor,event) VALUES(?,?)",
+                    (actor, f"Created {role} account {name}"),
+                )
     except sqlite3.IntegrityError:
         raise ValueError("Username taken.") from None
 
@@ -131,14 +149,23 @@ def staff_account(name, password):
     click.echo("Staff account created.")
 
 
+from workspaces import ROLES, ACCESS, USER_QUERY, install_workspaces
+
+
 @app.before_request
 def identify():
+    if any(
+        isinstance(value, int) and value > 2**63 - 1
+        for value in (request.view_args or {}).values()
+    ):
+        g.user = None
+        abort(404)
     if request.endpoint == "static":
         return
     g.user = (
         db()
         .execute(
-            "SELECT id,name,staff,COALESCE(v.version,0) AS version FROM users LEFT JOIN session_versions v ON v.member=id WHERE id=?",
+            USER_QUERY + " WHERE users.id=? AND COALESCE(p.disabled,0)=0",
             (session.get("uid"),),
         )
         .fetchone()
@@ -153,10 +180,28 @@ def identify():
         ):
             abort(400)
     session.setdefault("csrf", secrets.token_hex(24))
+    if g.user and g.user["role"] in ACCESS:
+        if request.endpoint == "index":
+            return redirect("/dashboard")
+        shared = {
+            "dashboard",
+            "logout",
+            "password_change",
+            "workspace",
+            "account",
+            "health",
+            "role_login",
+        }
+        if request.endpoint not in shared | ACCESS[g.user["role"]]:
+            abort(403)
 
 
 def require(staff=False):
-    if not g.user or (staff and not g.user["staff"]):
+    if not g.user or (
+        staff
+        and not g.user["staff"]
+        and request.endpoint not in ACCESS.get(g.user["role"], set())
+    ):
         abort(403)
 
 
@@ -167,11 +212,15 @@ def back(message):
 
 @app.post("/register")
 def register():
+    if g.user:
+        return redirect("/dashboard", code=303)
     try:
         create_user(request.form["name"].strip(), request.form["password"])
     except ValueError as error:
-        return back(str(error))
-    return back("Account ready. Sign in to borrow equipment.")
+        flash(str(error))
+        return redirect("/register", code=303)
+    flash("Account ready. Sign in to borrow equipment.")
+    return redirect("/login", code=303)
 
 
 @app.post("/login")
@@ -179,17 +228,29 @@ def login():
     user = (
         db()
         .execute(
-            "SELECT users.*,COALESCE(v.version,0) AS version FROM users LEFT JOIN session_versions v ON v.member=id WHERE name=?",
+            USER_QUERY.replace("users.id,", "users.password, users.id,", 1)
+            + " WHERE users.name=? AND COALESCE(p.disabled,0)=0",
             (request.form["name"].strip(),),
         )
         .fetchone()
     )
-    if not user or not check_password_hash(user["password"], request.form["password"]):
-        return back("Invalid username or password.")
+    selected = request.form.get("selected", "")
+    if selected and selected not in ROLES:
+        abort(400)
+    if (
+        len(request.form["password"]) > 128
+        or not user
+        or not check_password_hash(user["password"], request.form["password"])
+        or (selected and selected != user["role"])
+    ):
+        flash("Invalid username or password. Check the selected role.")
+        return redirect("/login/" + selected if selected else "/login", code=303)
     session.clear()
     session["uid"] = user["id"]
     session["version"] = user["version"]
-    return redirect("/", code=303)
+    return redirect(
+        "/dashboard" if request.form.get("portal") == "1" else "/", code=303
+    )
 
 
 @app.post("/logout")
@@ -302,8 +363,7 @@ def active():
         SELECT l.*,(SELECT batch FROM kit_loans WHERE loan=l.id) AS batch,e.renewed,a.title,a.tag,u.name FROM loans l LEFT JOIN extensions e ON e.loan=l.id
         JOIN assets a ON a.id=l.asset JOIN users u ON u.id=l.borrower
         WHERE l.returned IS NULL AND (l.borrower=? OR ?=1)
-    """
-            + order,
+    """ + order,
             (g.user["id"], g.user["staff"]),
         )
         .fetchall()
@@ -590,7 +650,9 @@ def repairs_export():
     tag, q, from_date, to_date, _ = repair_filters()
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"])
+    writer.writerow(
+        ["Tag", "Equipment", "Reason", "Status", "Opened UTC", "Closed UTC"]
+    )
     for row in repair_rows(tag, q, from_date, to_date):
         status = "Closed" if row["closed"] else "In progress"
         writer.writerow(
@@ -776,16 +838,13 @@ def issues():
     ):
         abort(400)
     q = request.args.get("q", "").strip()
-    sql = (
-        """
+    sql = """
         SELECT i.*,o.name AS handler,
         EXISTS(SELECT 1 FROM repairs WHERE asset=i.asset) AS held,
         EXISTS(SELECT 1 FROM loans WHERE asset=i.asset AND returned IS NULL) AS borrowed,a.title,a.tag,u.name AS author FROM issues i
         JOIN assets a ON a.id=i.asset JOIN users u ON u.id=i.reporter
         LEFT JOIN users o ON o.id=i.owner
-        WHERE (i.reporter=:member OR :staff=1) AND """
-        + restrictions[scope]
-    )
+        WHERE (i.reporter=:member OR :staff=1) AND """ + restrictions[scope]
     params = {"member": g.user["id"], "staff": g.user["staff"]}
     if q:
         sql += " AND instr(unicode_casefold(i.description), :query)"
@@ -802,7 +861,7 @@ def issues():
 
 def issue_notice(text):
     flash(text)
-    return redirect("/issues", code=303)
+    return redirect("/work/tech" if g.user["role"] == "tech" else "/issues", code=303)
 
 
 @app.post("/issues/<int:number>/assignment")
@@ -1080,3 +1139,12 @@ def verify_backup(source):
 from kits import install as install_kits
 
 install_kits(app, db, require, spreadsheet_cell)
+
+
+from portal import install as install_portal
+
+install_portal(app, db, active, inventory_summary, case_totals, ready_watches)
+
+install_workspaces(
+    app, db, create_user, asset_fields, inspection_rows, spreadsheet_cell
+)

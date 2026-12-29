@@ -1,0 +1,4 @@
+<section id="roles"><small>CHOOSE YOUR WORKSPACE</small><h2>Sign in by role</h2>
+<div class="rolegrid">{% for key,info in roles.items() %}
+<a href="/login/{{ key }}"><small>0{{ loop.index }} &nbsp; / &nbsp; SIGN IN →</small><h3>{{ info[0] }}</h3>{{ info[1] }}</a>
+{% endfor %}</div></section>

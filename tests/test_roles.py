@@ -1,0 +1,155 @@
+import tempfile
+import unittest
+from pathlib import Path
+from app import app, db, create_user
+from workspaces import ROLES
+
+
+class AccessTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        f = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(f.cleanup)
+        cls.addClassCleanup(
+            app.config.update, DATABASE=app.config["DATABASE"], TESTING=app.testing
+        )
+        app.config.update(TESTING=True, DATABASE=Path(f.name) / "seed.db")
+        with app.app_context():
+            for role in ROLES:
+                create_user(role, "example-pass", role=role)
+        cls.seed = app.config["DATABASE"]
+
+    def setUp(self):
+        file = self.seed.with_name("test.db")
+        file.write_bytes(self.seed.read_bytes())
+        app.config["DATABASE"] = file
+        self.client = app.test_client()
+
+    def use(self, role):
+        with self.client.session_transaction() as s:
+            s.clear()
+            s.update(uid=list(ROLES).index(role) + 1, csrf="token")
+
+    def post(self, path, **data):
+        return self.client.post(
+            path, data=dict(csrf="token", **data), follow_redirects=True
+        )
+
+    def test_logins(self):
+        for role in ROLES:
+            self.use(role)
+            self.post("/logout")
+            self.assertEqual(200, self.client.get("/login/" + role).status_code)
+            with self.client.session_transaction() as state:
+                token = state["csrf"]
+            result = self.client.post(
+                "/login",
+                data=dict(
+                    name=role,
+                    password="example-pass",
+                    selected=role,
+                    portal="1",
+                    csrf=token,
+                ),
+                follow_redirects=True,
+            )
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(
+                result.request.path,
+                "/" + role if role in ("member", "staff") else "/work/" + role,
+            )
+
+    def test_wrong_role(self):
+        self.client.get("/login/admin")
+        with self.client.session_transaction() as state:
+            state["csrf"] = "token"
+        self.assertIn(
+            "Invalid username",
+            self.post(
+                "/login", selected="admin", name="member", password="example-pass"
+            ).text,
+        )
+        self.assertEqual(403, self.client.get("/work/admin").status_code)
+
+    def test_boundaries(self):
+        for role in ROLES:
+            self.use(role)
+            for other in ["tech", "stock", "audit", "admin"]:
+                if role != other:
+                    self.assertEqual(403, self.client.get("/work/" + other).status_code)
+            if role != "admin":
+                self.assertEqual(403, self.post("/accounts").status_code)
+            if role != "staff":
+                self.assertEqual(403, self.post("/receive/1").status_code)
+            if role not in ("staff", "stock"):
+                self.assertEqual(403, self.post("/assets").status_code)
+            if role != "audit":
+                self.assertEqual(403, self.client.get("/audit.csv").status_code)
+
+    def test_order(self):
+        self.use("stock")
+        self.assertIn(
+            "Pending",
+            self.post(
+                "/purchases", item="Lens", category="Media", justification="Class"
+            ).text,
+        )
+        self.assertEqual(409, self.post("/purchases/1/receive", tag="C1").status_code)
+        self.assertEqual(
+            403, self.post("/purchases/1/decision", status="Approved").status_code
+        )
+        self.use("admin")
+        self.post("/purchases/1/decision", status="Approved")
+        self.use("stock")
+        self.assertIn("C1", self.post("/purchases/1/receive", tag="C1").text)
+        self.assertEqual(409, self.post("/purchases/1/receive", tag="C2").status_code)
+
+    def test_inspections(self):
+        self.use("stock")
+        self.post("/assets", tag="C1", title="Camera", category="Media")
+        self.post("/location/1", room="Lab A")
+        self.post("/inspect/1", room="Lab B")
+        self.use("audit")
+        self.assertIn("Mismatch", self.client.get("/audit.csv").text)
+        self.assertIn(
+            "Pending review", self.post("/findings", tag="C1", note="Wrong shelf").text
+        )
+        self.use("admin")
+        self.assertIn(
+            "Resolved", self.post("/findings/1/resolve", outcome="Moved").text
+        )
+        self.use("audit")
+        self.assertIn("Moved", self.client.get("/work/audit").text)
+
+    def test_technician(self):
+        self.use("stock")
+        self.post("/assets", tag="C1", title="Camera", category="Media")
+        self.use("member")
+        self.post("/issues/1", description="broken switch")
+        self.use("tech")
+        self.assertIn(
+            "Resolve case", self.post("/issues/1/assignment", action="claim").text
+        )
+        self.assertIn(
+            "Clear repair hold", self.post("/issues/1/hold", reason="Testing").text
+        )
+        self.post("/restore/1")
+        self.post("/issues/1/close", resolution="Replaced switch")
+        self.use("member")
+        self.assertIn("Replaced switch", self.client.get("/issues").text)
+
+    def test_suspend(self):
+        self.use("admin")
+        self.assertIn(
+            "Account created",
+            self.post(
+                "/accounts", role="tech", name="newtech", password="new-password"
+            ).text,
+        )
+        self.post("/accounts/1/status", disabled="1")
+        self.use("member")
+        self.assertEqual(302, self.client.get("/member").status_code)
+        self.use("admin")
+        self.post("/accounts/1/status", disabled="0")
+        self.use("member")
+        self.assertEqual(302, self.client.get("/member").status_code)
