@@ -4,7 +4,7 @@
 <body><header><strong>BenchDesk</strong><a href="/">Back to desk</a></header>
 <main><h1>Return history</h1>
 <form class="row panel" method="get">
-<label>Equipment tag<input name="tag" value="{{ tag }}" placeholder="CAM-01"></label>
+<label>Equipment tag<input name="tag" value="{{ tag }}" placeholder="Enter equipment tag (e.g. CAM-01)"></label>
 <label>From Date<input type="date" name="from_date" value="{{ from_date }}"></label>
 <label>To Date<input type="date" name="to_date" value="{{ to_date }}"></label>
 <button>Search</button><a href="{{ url_for('history') }}" class="clear-filters" aria-label="Clear return history filters">Clear Filters</a></form>
