@@ -156,3 +156,34 @@ CREATE TABLE IF NOT EXISTS kit_loans (
  batch INTEGER NOT NULL REFERENCES kit_batches(id)
 );
 CREATE INDEX IF NOT EXISTS batch_contents ON kit_loans(batch);
+
+CREATE TABLE IF NOT EXISTS access_profiles (
+ member INTEGER PRIMARY KEY REFERENCES users(id),
+ role TEXT NOT NULL CHECK(role IN ('admin','staff','member','stock','tech','audit')),
+ disabled INTEGER NOT NULL DEFAULT 0 CHECK(disabled IN (0,1))
+);
+INSERT OR IGNORE INTO access_profiles(member,role)
+ SELECT id,CASE WHEN staff=1 THEN 'staff' ELSE 'member' END FROM users;
+CREATE TABLE IF NOT EXISTS procurement (
+ id INTEGER PRIMARY KEY,
+ requester INTEGER NOT NULL REFERENCES users(id),
+ item TEXT NOT NULL, category TEXT NOT NULL, justification TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Approved','Declined','Received')),
+ decided_by INTEGER REFERENCES users(id),
+ asset INTEGER UNIQUE REFERENCES assets(id),
+ created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS findings (
+ id INTEGER PRIMARY KEY,
+ auditor INTEGER NOT NULL REFERENCES users(id),
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ note TEXT NOT NULL,
+ outcome TEXT,
+ closed_by INTEGER REFERENCES users(id),
+ created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_finding ON findings(asset) WHERE outcome IS NULL;
+CREATE TABLE IF NOT EXISTS activity (
+ id INTEGER PRIMARY KEY, actor INTEGER NOT NULL REFERENCES users(id),
+ event TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

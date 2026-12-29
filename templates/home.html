@@ -5,35 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BenchDesk | Campus Equipment Management</title>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/focus.js" defer></script>
 <script src="/static/copy-tag.js" defer></script>
 </head>
 <body>
-<header><strong><span>▦</span> BenchDesk</strong>{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
-{% if g.user %}
-<form action="/logout" method="post">{{ token() }} {{ g.user.name }} · {{ 'Staff' if g.user.staff else 'Member' }} <button>Sign out</button></form>
-{% endif %}
-<!-- account --></header>
+{% include "nav.html" %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
 <main>
-{% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
-<!-- alerts -->
-{% if not g.user %}
-<!-- start -->
-<section class="hero">
-<small>CAMPUS EQUIPMENT LIBRARY</small>
-<h1>Borrow the tools.<br>Build your idea.</h1>
-<p>Check what’s available in the lab and keep track of your returns.</p>
-</section>
-<div class="grid">
-{% for action,title in [('login','Sign in'), ('register','Create account')] %}
-<form method="post" action="/{{ action }}" class="panel">
-{{ token() }}<h2>{{ title }}</h2>
-<label>Username<input name="name" autocomplete="username" required maxlength="32"></label>
-<label>Password<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="{{ 'new-password' if action=='register' else 'current-password' }}"></label>
-<button>{{ title }}</button>
-</form>
-{% endfor %}
-</div>
-{% else %}
+{% include "flash.html" %}
 {% if ready %}
 <section class="notice" aria-label="Availability alerts">
 <strong>Back at the desk · {{ ready|length }}</strong>
@@ -44,16 +23,16 @@
 <button class="link">Stop watching listed items</button></form>
 <p>These items are available now. Watching does not reserve them.</p>
 </section>{% endif %}
-<h2>Welcome, {{ g.user.name }}</h2>
+<small>EQUIPMENT DESK</small><h1>Welcome, {{ g.user.name }}</h1>
 {% if g.user.staff %}
-<details class="panel"><summary>Add equipment</summary>
+<details class="panel" id="add"><summary>Add equipment</summary>
 <form method="post" action="/assets">{{ token() }}
 <label>Asset tag<input required name="tag" maxlength="24" placeholder="CAM-01"></label>
 <label>Equipment name<input required name="title" maxlength="80"></label>
 <label>Category<input required name="category" maxlength="40"></label>
 <button>Add equipment</button></form></details>
 {% endif %}
-<h2>{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ shown_loans|length }}{% if overdue_only and due_today %} overdue or due today of {{ loans|length }}{% elif overdue_only %} overdue of {{ loans|length }}{% elif due_today %} due today of {{ loans|length }}{% endif %}</h2>
+<h2 id="loans">{{ 'All active loans' if g.user.staff else 'My loans' }} · {{ shown_loans|length }}{% if overdue_only and due_today %} overdue or due today of {{ loans|length }}{% elif overdue_only %} overdue of {{ loans|length }}{% elif due_today %} due today of {{ loans|length }}{% endif %}</h2>
 {% if loans %}
 <div class="grid">
 {% for status in ['Overdue','Due today','Due tomorrow'] %}
@@ -97,7 +76,7 @@
 {% if blocked %}Return overdue items to borrow again.{% elif mine|length>=3 %}Return an item to free a slot.{% endif %}</p>
 <nav class="panel row"><a href="/kits">Equipment kits →</a><a href="/kits/receipts">Kit receipts</a>
 <!-- kitlinks --></nav>
-<h2>Equipment <span>· {{ assets|length }}</span></h2>
+<h2 id="catalog">Equipment <span>· {{ assets|length }}</span></h2>
 <form class="panel row" method="get">
 {% if overdue_only %}<input type="hidden" name="overdue_only" value="1">{% endif %}
 {% if due_today %}<input type="hidden" name="due_today" value="1">{% endif %}
@@ -169,16 +148,10 @@
 <a href="/?watching=1">Watched equipment</a>
 {% if g.user.staff %}<a href="/inspections">Shelf checks</a>{% endif %}
 <!-- reports --></nav>
-<details class="panel"><summary>Change password</summary>
+<details class="panel" id="password"><summary>Change password</summary>
 <form action="/password" method="post">{{ token() }}
 <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
 <label>New password<input type="password" name="new" minlength="10" maxlength="128" autocomplete="new-password" required></label>
 <label>Confirm password<input type="password" name="confirm" minlength="10" maxlength="128" autocomplete="new-password" required></label>
 <button>Update and sign out everywhere</button></form></details>
-<!-- dashboard -->
-{% endif %}
-<!-- welcome -->
-<!-- end -->
-</main>
-</body>
-</html>
+</main></body></html>

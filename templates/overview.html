@@ -1,0 +1,30 @@
+{% extends "desk.html" %}
+{% block title %}{{ {'member':'My desk','staff':'Staff dashboard','inventory':'Inventory dashboard'}[view] }}{% endblock %}
+{% block content %}
+<section class="banner row"><div><small>{{ self.title()|upper }}</small>
+<h1>{{ 'Welcome, ' ~ g.user.name if view=='member' else 'Lending desk' if view=='staff' else 'Inventory overview' }}</h1></div>
+<a class="btn lime" href="{{ '/#add' if view=='inventory' else '/#catalog' }}">{{ 'Add equipment' if view=='inventory' else 'Browse equipment' }} →</a></section>
+<div class="stats">{% for label,n,href in metrics %}
+<a href="{{ href }}"><span>{{ label }} →</span><strong>{{ n }}</strong></a>{% endfor %}</div>
+<div class="columns"><article>
+{% if view=='inventory' %}
+<h2>Availability by category</h2>
+{% for item in stock %}<div class="entry"><div class="row"><b>{{ item.category }}</b>{{ item.available }} of {{ item.total }} available</div>
+<meter min="0" max="{{ item.total }}" value="{{ item.available }}"></meter></div>
+{% else %}<p>No inventory yet. Add equipment to get started.</p>{% endfor %}
+{% else %}
+<div class="row"><h2>{{ 'My upcoming returns' if view=='member' else 'Return queue' }}</h2><a href="/#loans">All loans →</a></div>
+{% for loan in loans[:8] %}
+<div class="row entry"><div><b>{{ loan.title }}</b><br>{{ loan.tag }}{% if view=='staff' %} · {{ loan.name }}{% endif %}</div>
+<span class="{{ 'late' if loan.status=='Overdue' else 'badge' }}">{{ loan.status }} · {{ loan.due }}</span>
+{% if view=='staff' %}<form method="post" action="/receive/{{ loan.id }}">{{ csrf() }}<button>Confirm return</button></form>
+{% elif not loan.renewed and loan.status!='Overdue' %}<form method="post" action="/renew/{{ loan.id }}">{{ csrf() }}<button>Renew once</button></form>{% endif %}</div>
+{% else %}<p>No active loans.</p><a href="/kits">Explore equipment kits →</a>{% endfor %}
+{% endif %}
+</article>
+<article class="quick"><h2>Quick links</h2>
+{% if view=='member' %}<a href="/history">Return history</a><a href="/kits/receipts">Kit receipts</a><a href="/?watching=1#catalog">Watched equipment</a>
+{% if loans %}<a href="/returns.ics">Download return calendar</a>{% endif %}<a href="/#password">Change password</a>
+{% else %}<a href="/issues?scope=open">Open reports</a><a href="/inspections">Shelf checks</a><a href="/repairs">Repair history</a><a href="/usage">Usage analytics</a><a href="/kits/usage">Kit circulation</a><a href="/loans.csv">Export loans</a>{% endif %}
+</article></div>
+{% endblock %}

@@ -33,7 +33,7 @@ def verify(connection):
         )
     }
     version = connection.execute("PRAGMA user_version").fetchone()[0]
-    if version > 7:
+    if version > 8:
         raise ValueError("Unsupported backup version.")
     required = {"users", "loans", "assets", "repairs"}
     if version >= 2:
@@ -50,6 +50,8 @@ def verify(connection):
         required.update(("kits", "kit_items"))
     if version >= 7:
         required.update(("kit_batches", "kit_loans"))
+    if version >= 8:
+        required.update(("access_profiles","procurement","activity","findings"))
     if not required <= tables:
         raise ValueError("Missing desk tables.")
     verify_kits(connection, version)

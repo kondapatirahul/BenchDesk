@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 430">
+<defs>
+<linearGradient id="metal" x2="0.3" y2="1"><stop stop-color="#fffce0"/><stop offset="1" stop-color="#b4c7b9"/></linearGradient>
+<radialGradient id="glass" cx=".36" cy=".32"><stop stop-color="#9ef0c3"/><stop offset=".38" stop-color="#2a7471"/><stop offset=".95" stop-color="#0b202d"/></radialGradient>
+<pattern id="grip" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0l6 6M6 0L0 6" stroke="#457164" stroke-width=".9"/></pattern>
+</defs>
+<circle cx="265" cy="210" r="182" fill="#c8ef78"/>
+<g fill="none" stroke="#eefac0" stroke-width="1.4">
+<circle cx="265" cy="210" r="201" stroke-dasharray="3 7"/>
+<path d="M19 97h38M38 78v38M453 308h45m-22-22v45M416 45h22m-11-11v22"/>
+</g>
+<g transform="rotate(-12 260 215)" stroke="#0b2829" stroke-width="5" stroke-linejoin="round">
+<rect x="70" y="137" width="382" height="218" rx="30" fill="#193d39"/>
+<rect x="85" y="103" width="70" height="42" rx="9" fill="url(#metal)"/>
+<rect x="356" y="95" width="54" height="47" rx="8" fill="#f37d50"/>
+<rect x="60" y="120" width="382" height="219" rx="24" fill="url(#metal)"/>
+<path d="M61 177h380v136H61z" fill="#1d3936"/>
+<path d="M63 179h375v131H63z" fill="url(#grip)" stroke="none"/>
+<path d="M164 149l36-65h100l39 65" fill="url(#metal)"/>
+<rect x="216" y="101" width="69" height="27" rx="4" fill="#193d39"/>
+<circle cx="113" cy="149" r="12" fill="#fd7146"/>
+<path d="M365 147h48M365 157h31" stroke-width="4"/>
+<circle cx="261" cy="240" r="110" fill="#102c2c"/>
+<circle cx="248" cy="227" r="107" fill="url(#metal)"/>
+<circle cx="248" cy="227" r="95" fill="#203c3c" stroke="#48635d" stroke-width="9" stroke-dasharray="3 4"/>
+<circle cx="248" cy="227" r="78" fill="#102428" stroke="#91b0a5"/>
+<circle cx="248" cy="227" r="64" fill="url(#glass)"/>
+<circle cx="248" cy="227" r="34" fill="#0b2026"/>
+<ellipse cx="226" cy="202" rx="18" ry="11" fill="#d6fff0" opacity=".78" stroke="none"/>
+<circle cx="274" cy="251" r="7" fill="#b8fdcd" stroke="none"/>
+<path d="M430 161q80 14 17 120" fill="none" stroke="#f9f4d6" stroke-width="3"/>
+</g>
+<g transform="translate(336 275) rotate(13)">
+<path d="M0 0h136v69H0l-22-34z" fill="#ff9665" stroke="#0b2829" stroke-width="4"/>
+<circle cx="0" cy="34" r="6" fill="#153933"/>
+<path d="M20 13v21m6-21v21m5-21v21m10-21v21m6-21v21m9-21v21m5-21v21m6-21v21m10-21v21m5-21v21m11-21v21m7-21v21m6-21v21m9-21v21" stroke="#0b2829" stroke-width="3"/>
+<text x="22" y="56" font-family="monospace" font-size="17" letter-spacing="3" font-weight="bold" fill="#0b2829">CAM-01</text>
+</g></svg>
