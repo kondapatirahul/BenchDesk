@@ -1,5 +1,5 @@
 {% extends "desk.html" %}
-{% block title %}Equipment reports{% endblock %}
+{% block title %}Equipment Issue Reports{% endblock %}
 {% block content %}
 <nav class="panel row"><a href="{{ url_for('issues', q=q or None, sort=sort or None) }}">All</a><a href="{{ url_for('issues', scope='open', q=q or None, sort=sort or None) }}">Open</a><a href="{{ url_for('issues', scope='closed', q=q or None, sort=sort or None) }}">Closed</a>
 {% if g.user.staff %}<a href="{{ url_for('issues', scope='mine', q=q or None, sort=sort or None) }}">Assigned to me</a><a href="{{ url_for('issues', scope='unclaimed', q=q or None, sort=sort or None) }}">Unclaimed</a>{% endif %}</nav>
