@@ -9,7 +9,7 @@
 {% if g.user.staff %}
 <details class="panel"><summary>Create a kit</summary>
 <form method="post" action="/kits">{{ csrf() }}
-<label>Kit name<input required name="name" maxlength="60" placeholder="Field recording"></label>
+<label>Kit name<input required name="name" maxlength="60" placeholder="Enter kit name (e.g. Field recording)"></label>
 <label>Asset tags, separated by commas<input name="tags" required placeholder="MIC-01, REC-02"></label>
 <button>Create kit</button></form></details>
 {% endif %}
