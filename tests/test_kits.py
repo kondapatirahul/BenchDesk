@@ -296,3 +296,21 @@ class Kits(unittest.TestCase):
         result = runner.invoke(args=["backup", str(dest)])
         self.assertIn("Inconsistent kit receipt", result.output)
         self.assertFalse(dest.exists())
+
+    def test_archive_revision_validation(self):
+        self.create()
+
+        for version in ["", "-1", "1.5", "１２", "1234567890123"]:
+            response = self.post(
+                "/kits/1/status",
+                action="archive",
+                revision=version,
+            )
+            self.assertEqual(400, response.status_code)
+
+        self.assertEqual(
+            0, self.scalar("SELECT archived FROM kits WHERE id=1")
+        )
+        self.assertEqual(
+            1, self.scalar("SELECT revision FROM kits WHERE id=1")
+        )
