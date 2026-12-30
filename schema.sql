@@ -187,3 +187,128 @@ CREATE TABLE IF NOT EXISTS activity (
  id INTEGER PRIMARY KEY, actor INTEGER NOT NULL REFERENCES users(id),
  event TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Version 9: operational planning. Existing asset and lending tables are unchanged.
+CREATE TABLE IF NOT EXISTS desk_reservations (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ member INTEGER NOT NULL REFERENCES users(id),
+ starts TEXT NOT NULL,
+ ends TEXT NOT NULL CHECK(ends >= starts),
+ purpose TEXT NOT NULL CHECK(length(purpose) BETWEEN 5 AND 250),
+ status TEXT NOT NULL DEFAULT 'Requested' CHECK(status IN ('Requested','Approved','Declined','Cancelled','Fulfilled')),
+ reviewed_by INTEGER REFERENCES users(id),
+ decision_note TEXT,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS desk_reservation_window ON desk_reservations(asset,status,starts,ends);
+CREATE INDEX IF NOT EXISTS desk_reservation_member ON desk_reservations(member,status);
+CREATE TRIGGER IF NOT EXISTS desk_reservation_prevents_conflicting_loan BEFORE INSERT ON loans
+WHEN NEW.returned IS NULL AND EXISTS (
+ SELECT 1 FROM desk_reservations r WHERE r.asset=NEW.asset AND r.status='Approved'
+ AND r.member<>NEW.borrower AND r.starts<=NEW.due AND r.ends>=NEW.issued
+)
+BEGIN SELECT RAISE(ABORT,'Reserved for another member'); END;
+CREATE TRIGGER IF NOT EXISTS desk_reservation_prevents_conflicting_renewal BEFORE UPDATE OF due ON loans
+WHEN NEW.returned IS NULL AND NEW.due>OLD.due AND EXISTS (
+ SELECT 1 FROM desk_reservations r WHERE r.asset=NEW.asset AND r.status='Approved'
+ AND r.member<>NEW.borrower AND r.starts<=NEW.due AND r.ends>=NEW.issued
+)
+BEGIN SELECT RAISE(ABORT,'Renewal conflicts with a reservation'); END;
+
+CREATE TABLE IF NOT EXISTS desk_maintenance (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ opened_by INTEGER NOT NULL REFERENCES users(id),
+ technician INTEGER REFERENCES users(id),
+ due_on TEXT NOT NULL,
+ task TEXT NOT NULL CHECK(length(task) BETWEEN 5 AND 250),
+ priority TEXT NOT NULL CHECK(priority IN ('Low','Normal','High')),
+ status TEXT NOT NULL DEFAULT 'Scheduled' CHECK(status IN ('Scheduled','In progress','Completed','Cancelled')),
+ result TEXT,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ completed TEXT
+);
+CREATE INDEX IF NOT EXISTS desk_maintenance_queue ON desk_maintenance(status,due_on);
+CREATE TABLE IF NOT EXISTS desk_transfers (
+ id INTEGER PRIMARY KEY,
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ requester INTEGER NOT NULL REFERENCES users(id),
+ old_room TEXT,
+ old_shelf TEXT,
+ new_room TEXT NOT NULL CHECK(length(new_room) BETWEEN 1 AND 50),
+ new_shelf TEXT NOT NULL CHECK(length(new_shelf)<=30),
+ reason TEXT NOT NULL CHECK(length(reason) BETWEEN 5 AND 250),
+ status TEXT NOT NULL DEFAULT 'Requested' CHECK(status IN ('Requested','Approved','Declined','Completed','Cancelled')),
+ reviewed_by INTEGER REFERENCES users(id),
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ completed TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS desk_active_transfer ON desk_transfers(asset) WHERE status IN ('Requested','Approved');
+CREATE TABLE IF NOT EXISTS desk_stocktakes (
+ id INTEGER PRIMARY KEY,
+ room TEXT NOT NULL CHECK(length(room) BETWEEN 1 AND 50),
+ opened_by INTEGER NOT NULL REFERENCES users(id),
+ reviewed_by INTEGER REFERENCES users(id),
+ status TEXT NOT NULL DEFAULT 'Counting' CHECK(status IN ('Counting','Submitted','Closed')),
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ closed TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS desk_active_stocktake ON desk_stocktakes(room) WHERE status IN ('Counting','Submitted');
+CREATE TABLE IF NOT EXISTS desk_stocktake_items (
+ id INTEGER PRIMARY KEY,
+ stocktake INTEGER NOT NULL REFERENCES desk_stocktakes(id),
+ asset INTEGER NOT NULL REFERENCES assets(id),
+ expected_shelf TEXT,
+ observed TEXT NOT NULL DEFAULT 'Uncounted' CHECK(observed IN ('Uncounted','Present','Missing','Moved','On loan')),
+ note TEXT,
+ checked_at TEXT,
+ UNIQUE(stocktake,asset)
+);
+CREATE TABLE IF NOT EXISTS desk_consumables (
+ id INTEGER PRIMARY KEY,
+ sku TEXT UNIQUE COLLATE NOCASE NOT NULL CHECK(length(sku) BETWEEN 1 AND 30),
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
+ unit TEXT NOT NULL CHECK(length(unit) BETWEEN 1 AND 20),
+ available INTEGER NOT NULL DEFAULT 0 CHECK(available>=0),
+ reorder_at INTEGER NOT NULL CHECK(reorder_at>=0),
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS desk_supply_requests (
+ id INTEGER PRIMARY KEY,
+ item INTEGER NOT NULL REFERENCES desk_consumables(id),
+ member INTEGER NOT NULL REFERENCES users(id),
+ quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 10000),
+ purpose TEXT NOT NULL CHECK(length(purpose) BETWEEN 5 AND 250),
+ status TEXT NOT NULL DEFAULT 'Requested' CHECK(status IN ('Requested','Issued','Declined','Cancelled')),
+ reviewed_by INTEGER REFERENCES users(id),
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ issued TEXT
+);
+CREATE TABLE IF NOT EXISTS desk_supply_movements (
+ id INTEGER PRIMARY KEY,
+ item INTEGER NOT NULL REFERENCES desk_consumables(id),
+ actor INTEGER NOT NULL REFERENCES users(id),
+ request_id INTEGER UNIQUE REFERENCES desk_supply_requests(id),
+ delta INTEGER NOT NULL CHECK(delta<>0),
+ reason TEXT NOT NULL,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS desk_training (
+ id INTEGER PRIMARY KEY,
+ member INTEGER NOT NULL REFERENCES users(id),
+ category TEXT NOT NULL CHECK(length(category) BETWEEN 1 AND 40),
+ request_note TEXT NOT NULL CHECK(length(request_note) BETWEEN 5 AND 250),
+ status TEXT NOT NULL DEFAULT 'Requested' CHECK(status IN ('Requested','Completed','Declined','Cancelled')),
+ assessed_by INTEGER REFERENCES users(id),
+ result TEXT,
+ expires TEXT,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ completed TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS desk_training_open ON desk_training(member,category) WHERE status='Requested';
+CREATE TRIGGER IF NOT EXISTS desk_active_maintenance_hold BEFORE DELETE ON repairs
+WHEN EXISTS (SELECT 1 FROM desk_maintenance m WHERE m.asset=OLD.asset AND m.status='In progress'
+ AND OLD.reason='Preventive maintenance #'||m.id)
+BEGIN SELECT RAISE(ABORT,'Complete preventive maintenance first'); END;

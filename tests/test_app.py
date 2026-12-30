@@ -1998,7 +1998,7 @@ class Desk(unittest.TestCase):
         with app.app_context():
             rows = db().execute("SELECT note,opened FROM repair_log").fetchall()
             self.assertEqual([("Calibration", None)], list(map(tuple, rows)))
-            self.assertEqual(8, db().execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(9, db().execute("PRAGMA user_version").fetchone()[0])
 
     def test_reject_future_version(self):
         import sqlite3
@@ -2570,7 +2570,7 @@ class Desk(unittest.TestCase):
         self.assertEqual(0, runner.invoke(args=["backup", str(path)]).exit_code)
         before = path.read_bytes()
         result = runner.invoke(args=["verify-backup", str(path)])
-        self.assertIn("Schema version 8", result.output)
+        self.assertIn("Schema version 9", result.output)
         self.assertEqual(before, path.read_bytes())
 
     def test_verify_backup_rejects_missing_file(self):

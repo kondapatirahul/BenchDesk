@@ -5,6 +5,7 @@
 {% if g.user.role in ['member','staff'] or not g.user.role %}<a href="/member">My desk</a>{% if g.user.staff %}<a href="/staff">Staff</a><a href="/inventory">Inventory</a>{% endif %}
 <a href="/#catalog">Catalog</a><a href="/kits">Kits</a><a href="/issues">Reports</a>
 {% else %}<a href="/dashboard">Dashboard</a><a href="#security">Password</a>{% endif %}
+<a href="/operations">Operations</a><a href="/operations/reports">Insights</a>
 {% else %}<a href="/#how">How it works</a><a href="/login">Sign in</a>{% endif %}
 </nav>
 {% if g.user %}

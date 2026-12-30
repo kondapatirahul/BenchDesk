@@ -1,0 +1,36 @@
+{% extends "desk.html" %}
+{% block title %}Operations insights{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/operations.css">
+<div class="ops-report-layout">
+<aside class="panel ops-report-catalog" aria-label="Report library">
+<h2>Report library</h2>
+{% for report in available %}<a href="{{ url_for('ops_reports',report=report.key) }}" {% if selected==report.key %}aria-current="page"{% endif %}>{{ report.title }}</a>{% else %}<p>No available reports.</p>{% endfor %}
+</aside>
+<section>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<article><h2>{{ result.title }}</h2><p>{{ result.description }}</p>
+<form action="{{ url_for('ops_reports') }}" class="ops-form">
+<input type="hidden" name="report" value="{{ selected }}">
+{% if result.date_field %}<label>From <small>({{ result.date_field.replace('_',' ') }})</small><input type="date" name="start" value="{{ result.filters.start }}"></label>
+<label>Through<input type="date" name="end" value="{{ result.filters.end }}"></label>{% endif %}
+<label>Reference date<input type="date" name="as_of" value="{{ result.filters.as_of }}"></label>
+<label>Status<select name="status"><option value="ALL">All</option>{% for option in result.status_options %}<option {% if result.filters.status==option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+<label>Group search<input name="query" value="{{ result.filters.query }}" maxlength="100"></label>
+<label>Sort by<select name="sort">{% for key,label in result.columns %}<option value="{{ key }}" {% if result.filters.sort==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Direction<select name="direction"><option value="desc" {% if result.filters.direction=='desc' %}selected{% endif %}>Descending</option><option value="asc" {% if result.filters.direction=='asc' %}selected{% endif %}>Ascending</option></select></label>
+<button>Apply filters</button><a href="{{ url_for('ops_reports',report=selected) }}">Reset</a>
+</form></article>
+<p class="ops-caption">{{ result.matched }} matching of {{ result.visible }} visible records. Status reflects the current database, not a historical snapshot.</p>
+<div class="ops-report-metrics">{% for key,label in result.columns if key!='group' %}<article>{{ label }}<strong>{{ result.totals[key] if result.totals[key] is not none else '—' }}</strong></article>{% endfor %}</div>
+{% if result.rows %}
+<article><h3>Group comparison</h3>{% for bar in result.bars %}<div class="ops-bar-row"><span>{{ bar.label }}</span><meter class="ops-bar-track" min="0" max="100" value="{{ bar.width }}" aria-label="{{ bar.label }} relative record count"></meter><strong>{{ bar.value }}</strong></div>{% endfor %}<p class="ops-caption">Up to 12 highest groups by record count.</p></article>
+<article><div class="row"><h3>Detailed breakdown</h3><a class="btn" href="{{ url_for('ops_export',report=selected,**result.filters) }}">Download CSV</a></div>
+<div class="ops-table-wrap"><table class="ops-table"><thead><tr>{% for key,label in result.columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in result.rows %}<tr>{% for key,label in result.columns %}{% if key=='group' %}<th scope="row">{{ row[key] }}</th>{% else %}<td>{{ row[key] if row[key] is not none else '—' }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+<tfoot><tr>{% for key,label in result.columns %}<td>{{ result.totals[key] if result.totals[key] is not none else '—' }}</td>{% endfor %}</tr></tfoot></table></div></article>
+{% else %}<article><h3>No matching records</h3><p>Clear filters or create a record using your role's operational workspace.</p></article>{% endif %}
+{% endif %}
+</section></div>
+{% endblock %}
