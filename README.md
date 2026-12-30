@@ -45,3 +45,8 @@ Use demo accounts only on a local demonstration database. Keep instance/ private
 ## Verification
 
 With the virtual environment active run python -m unittest discover -s tests and node --test tests/test_copy_tag.js (Node 22+).
+
+
+## Operations and insights
+
+The Operations hub adds reservations, maintenance, equipment transfers, room stocktake, consumable requests, and safety induction records. The Insights report center offers 74 role-scoped aggregate reports. See [Operations update](docs/OPERATIONS_UPDATE.md) for migration and workflow details.

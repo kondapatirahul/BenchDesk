@@ -36,12 +36,12 @@ def db():
         )
         g.conn.execute("PRAGMA foreign_keys=ON")
         version = g.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > 8:
+        if version > 9:
             raise RuntimeError("This database requires a newer BenchDesk release.")
-        if version < 8:
+        if version < 9:
             schema = Path(app.root_path, "schema.sql").read_text()
             g.conn.executescript(
-                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=8;\nCOMMIT;"
+                "BEGIN IMMEDIATE;\n" + schema + "\nPRAGMA user_version=9;\nCOMMIT;"
             )
     return g.conn
 
@@ -191,6 +191,7 @@ def identify():
             "account",
             "health",
             "role_login",
+            "ops_page", "ops_action", "ops_reports", "ops_export",
         }
         if request.endpoint not in shared | ACCESS[g.user["role"]]:
             abort(403)
@@ -345,6 +346,8 @@ def borrow(asset):
     except sqlite3.IntegrityError as error:
         if str(error) == "overdue":
             return back("Return overdue equipment before borrowing again.")
+        if str(error) == "Reserved for another member":
+            return back("Equipment has an overlapping approved reservation.")
         if str(error) == "capacity":
             return back("Three loans already active. Return an item first.")
         return back("Equipment unavailable.")
@@ -404,8 +407,11 @@ def repair(asset):
 @app.post("/restore/<int:asset>")
 def restore(asset):
     require(staff=True)
-    with db():
-        count = db().execute("DELETE FROM repairs WHERE asset=?", (asset,)).rowcount
+    try:
+        with db():
+            count = db().execute("DELETE FROM repairs WHERE asset=?", (asset,)).rowcount
+    except sqlite3.IntegrityError:
+        return back("Complete preventive maintenance before clearing this hold.")
     return back("Hold cleared." if count else "No hold found.")
 
 
@@ -558,16 +564,19 @@ def favorite(asset):
 def renew(loan):
     require()
     day = date.today().isoformat()
-    with db():
-        result = db().execute(
-            """
-            INSERT INTO extensions(loan,original_due,renewed)
-            SELECT id,due,? FROM loans WHERE id=? AND borrower=?
-            AND returned IS NULL AND due>=?
-            ON CONFLICT(loan) DO NOTHING
-        """,
-            (day, loan, g.user["id"], day),
-        )
+    try:
+        with db():
+            result = db().execute(
+                """
+                INSERT INTO extensions(loan,original_due,renewed)
+                SELECT id,due,? FROM loans WHERE id=? AND borrower=?
+                AND returned IS NULL AND due>=?
+                ON CONFLICT(loan) DO NOTHING
+            """,
+                (day, loan, g.user["id"], day),
+            )
+    except sqlite3.IntegrityError:
+        return back("Renewal conflicts with an approved reservation.")
     return back(
         "Renewed for seven days." if result.rowcount else "Renewal unavailable."
     )
@@ -1148,3 +1157,8 @@ install_portal(app, db, active, inventory_summary, case_totals, ready_watches)
 install_workspaces(
     app, db, create_user, asset_fields, inspection_rows, spreadsheet_cell
 )
+
+
+from operations.web import install_operations
+
+install_operations(app, db, spreadsheet_cell)

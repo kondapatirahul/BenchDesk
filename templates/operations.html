@@ -1,0 +1,85 @@
+{% extends "desk.html" %}
+{% block title %}Operations hub{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/operations.css">
+{% macro field(label,name,max=250,type="text",required=true) %}
+<label>{{ label }}<input type="{{ type }}" name="{{ name }}" {% if type=="text" %}maxlength="{{ max }}"{% elif type=="number" %}min="0" max="1000000" step="1"{% endif %} {% if required %}required{% endif %}></label>
+{% endmacro %}
+{% macro select(label,name,choices) %}
+<label>{{ label }}<select name="{{ name }}" required>{% for choice in choices %}<option>{{ choice }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro asset_picker() %}
+<label>Equipment<select name="asset" required>{% for asset in assets %}<option value="{{ asset.id }}">{{ asset.tag }} · {{ asset.title }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro start(action,id=none) %}
+<form action="{{ url_for('ops_action',action=action) }}" method="post" class="ops-form">{{ csrf() }}{% if id is not none %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
+{% endmacro %}
+{% macro finish(label) %}
+<button type="submit">{{ label }}</button></form>
+{% endmacro %}
+<nav class="ops-tabs" aria-label="Operations sections">
+{% for key,details in views.items() %}<a href="{{ url_for('ops_page',view=key) }}" {% if key==selected %}aria-current="page"{% endif %}>{{ details[0] }}</a>{% endfor %}
+</nav>
+<h2>{{ title }}</h2>
+{% if selected=='reservations' %}
+<p>Plan a pickup window. Approved reservations protect against overlapping loans by other accounts. Checkout still takes place through the normal catalog.</p>
+{% if role=='member' %}
+<details class="panel"><summary>Request a reservation</summary>{{ start('reservation-request') }}{{ asset_picker() }}{{ field('First day','starts',10,'date') }}{{ field('Last day','ends',10,'date') }}{{ field('Purpose','purpose') }}{{ finish('Request reservation') }}</details>
+{% endif %}
+{% for row in rows %}
+<article><div class="row"><h3>#{{ row.id }} · {{ row.tag }} / {{ row.title }}</h3><span class="badge">{{ row.status }}</span></div>
+<p>{{ row.starts }} – {{ row.ends }} · {{ row.purpose }}</p>{% if row.decision_note %}<p>{{ row.decision_note }}</p>{% endif %}
+{% if role=='staff' and row.status=='Requested' %}{{ start('reservation-review',row.id) }}{{ select('Decision','decision',['Approved','Declined']) }}{{ field('Review note','note') }}{{ finish('Record decision') }}{% endif %}
+{% if role=='staff' and row.status=='Approved' %}{{ start('reservation-fulfill',row.id) }}{{ finish('Confirm matching checkout') }}{% endif %}
+{% if row.status in ['Requested','Approved'] %}{{ start('reservation-cancel',row.id) }}{{ finish('Cancel reservation') }}{% endif %}
+</article>{% else %}<p>No reservations yet.</p>{% endfor %}
+{% elif selected=='maintenance' %}
+<p>Schedule preventive service. Starting a task places a repair hold until the technician records completion.</p>
+{% if role in ['stock','tech'] %}<details class="panel"><summary>Schedule service</summary>{{ start('maintenance-schedule') }}{{ asset_picker() }}{{ field('Due date','due_on',10,'date') }}{{ field('Service task','task') }}{{ select('Priority','priority',['Low','Normal','High']) }}{{ finish('Schedule') }}</details>{% endif %}
+{% for row in rows %}
+<article><div class="row"><h3>#{{ row.id }} · {{ row.tag }} / {{ row.title }}</h3><span class="badge">{{ row.status }}</span></div>
+<p>{{ row.task }} · {{ row.priority }} · due {{ row.due_on }}</p>{% if row.result %}<p>{{ row.result }}</p>{% endif %}
+{% if role=='tech' and row.status=='Scheduled' %}{{ start('maintenance-begin',row.id) }}{{ finish('Begin service') }}{% endif %}
+{% if role=='tech' and row.status=='In progress' and row.mine %}{{ start('maintenance-complete',row.id) }}{{ field('Service result','result') }}{{ finish('Complete service') }}{% endif %}
+{% if role in ['stock','tech'] and row.status=='Scheduled' %}{{ start('maintenance-cancel',row.id) }}{{ finish('Cancel plan') }}{% endif %}
+</article>{% else %}<p>No service plans yet.</p>{% endfor %}
+{% elif selected=='transfers' %}
+<p>Propose and approve relocations before moving the recorded location.</p>
+{% if role=='stock' %}<details class="panel"><summary>Propose a transfer</summary>{{ start('transfer-propose') }}{{ asset_picker() }}{{ field('Destination room','room',50) }}{{ field('Destination shelf','shelf',30,required=false) }}{{ field('Reason','reason') }}{{ finish('Submit transfer') }}</details>{% endif %}
+{% for row in rows %}
+<article><div class="row"><h3>#{{ row.id }} · {{ row.tag }}</h3><span class="badge">{{ row.status }}</span></div>
+<p>{{ row.old_room or 'Unassigned' }} {{ row.old_shelf or '' }} → {{ row.new_room }} {{ row.new_shelf }}</p><p>{{ row.reason }}</p>
+{% if role=='admin' and row.status=='Requested' %}{{ start('transfer-review',row.id) }}{{ select('Decision','decision',['Approved','Declined']) }}{{ finish('Review transfer') }}{% endif %}
+{% if role=='stock' and row.status=='Approved' %}{{ start('transfer-execute',row.id) }}{{ finish('Confirm relocation') }}{% endif %}
+{% if role=='stock' and row.status in ['Requested','Approved'] %}{{ start('transfer-cancel',row.id) }}{{ finish('Cancel transfer') }}{% endif %}
+</article>{% else %}<p>No transfer requests yet.</p>{% endfor %}
+{% elif selected=='stocktake' %}
+<p>Count a room using its recorded asset list. All items must be checked before an auditor can close the count.</p>
+{% if role=='stock' %}<details class="panel"><summary>Start room count</summary>{{ start('stocktake-open') }}<label>Room<select name="room" required>{% for room in rooms %}<option>{{ room.room }}</option>{% endfor %}</select></label>{{ finish('Start count') }}</details>{% endif %}
+{% for row in rows %}
+<article><div class="row"><h3>#{{ row.id }} · {{ row.room }}</h3><span class="badge">{{ row.status }}</span></div>
+<p>{{ row.items }} equipment records · {{ row.remaining }} remaining · {{ row.discrepancies }} discrepancies</p>
+{% if role=='stock' and row.status=='Counting' %}{{ start('stocktake-submit',row.id) }}{{ finish('Submit count') }}{% endif %}
+{% if role=='audit' and row.status=='Submitted' %}{{ start('stocktake-close',row.id) }}{{ finish('Close reviewed count') }}{% endif %}
+<details><summary>Count details</summary>{% for item in items if item.stocktake==row.id %}
+<div class="ops-item"><strong>{{ item.tag }} · {{ item.title }}</strong><p>Expected shelf: {{ item.expected_shelf or 'Not set' }} · {{ item.observed }}</p>{% if item.note %}<p>{{ item.note }}</p>{% endif %}
+{% if role=='stock' and row.status=='Counting' %}{{ start('stocktake-observe',item.id) }}{{ select('Observation','observed',['Present','Missing','Moved','On loan']) }}{{ field('Discrepancy note','note',250,required=false) }}{{ finish('Save observation') }}{% endif %}</div>
+{% endfor %}</details></article>
+{% else %}<p>No room counts yet.</p>{% endfor %}
+{% elif selected=='supplies' %}
+<p>Track expendable supplies separately from equipment loans. Issuing a member request reduces available stock atomically.</p>
+{% if role=='stock' %}<details class="panel"><summary>Register supply SKU</summary>{{ start('supply-register') }}{{ field('SKU','sku',30) }}{{ field('Supply name','title',80) }}{{ field('Unit','unit',20) }}{{ field('Reorder point','reorder_at',10,'number') }}{{ finish('Register supply') }}</details>{% endif %}
+<div class="grid">{% for item in items %}<article><h3>{{ item.sku }} · {{ item.title }}</h3><p>{{ item.available }} {{ item.unit }} available · reorder at {{ item.reorder_at }}{% if item.available<=item.reorder_at %} · <strong>Low stock</strong>{% endif %}</p>
+{% if role=='stock' %}{{ start('supply-receive',item.id) }}{{ field('Quantity received','quantity',10,'number') }}{{ field('Receipt note','reason') }}{{ finish('Receive stock') }}{% endif %}
+{% if role=='member' %}{{ start('supply-request') }}<input name="item" type="hidden" value="{{ item.id }}">{{ field('Quantity','quantity',10,'number') }}{{ field('Purpose','purpose') }}{{ finish('Request supplies') }}{% endif %}</article>{% else %}<p>No supplies registered.</p>{% endfor %}</div>
+<h3>Supply requests</h3>{% for row in rows %}<article><div class="row"><strong>#{{ row.id }} · {{ row.sku }} · {{ row.quantity }} {{ row.unit }}</strong><span class="badge">{{ row.status }}</span></div><p>{{ row.purpose }}</p>
+{% if role=='member' and row.status=='Requested' %}{{ start('supply-cancel',row.id) }}{{ finish('Cancel request') }}{% endif %}
+{% if role=='staff' and row.status=='Requested' %}{{ start('supply-decide',row.id) }}{{ select('Decision','decision',['Issued','Declined']) }}{{ finish('Record decision') }}{% endif %}</article>{% else %}<p>No supply requests.</p>{% endfor %}
+{% elif selected=='training' %}
+<p>Document completed equipment safety induction and expiry dates. This record does not independently certify competence or authorize equipment use.</p>
+{% if role=='member' %}<details class="panel"><summary>Request safety induction</summary>{{ start('training-request') }}<label>Equipment category<select name="category" required>{% for cat in categories %}<option>{{ cat.category }}</option>{% endfor %}</select></label>{{ field('Training objective','note') }}{{ finish('Request induction') }}</details>{% endif %}
+{% for row in rows %}<article><div class="row"><strong>#{{ row.id }} · {{ row.category }}</strong><span class="badge">{{ row.status }}</span></div><p>{{ row.request_note }}</p>{% if row.result %}<p>{{ row.result }}{% if row.expires %} · expires {{ row.expires }}{% endif %}</p>{% endif %}
+{% if role=='staff' and row.status=='Requested' %}{{ start('training-assess',row.id) }}{{ select('Assessment','decision',['Completed','Declined']) }}{{ field('Assessment result','result') }}{{ field('Expiry (required when completed)','expires',10,'date',required=false) }}{{ finish('Record assessment') }}{% endif %}
+{% if role=='member' and row.status=='Requested' %}{{ start('training-cancel',row.id) }}{{ finish('Cancel request') }}{% endif %}</article>{% else %}<p>No induction records yet.</p>{% endfor %}
+{% endif %}
+{% endblock %}
