@@ -70,6 +70,12 @@ class AccessTests(unittest.TestCase):
             ).text,
         )
         self.assertEqual(403, self.client.get("/work/admin").status_code)
+    def test_each_role_can_open_own_workspace(self):
+        for role in ("stock", "tech", "audit", "admin"):
+            with self.subTest(role=role):
+                self.use(role)
+                response = self.client.get(f"/work/{role}")
+                self.assertEqual(200, response.status_code)
     def test_unknown_workspace_roles_return_not_found(self):
         self.use("admin")
 
