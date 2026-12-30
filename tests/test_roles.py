@@ -311,3 +311,19 @@ class AccessTests(unittest.TestCase):
         self.post("/accounts/1/status", disabled="0")
         self.use("member")
         self.assertEqual(302, self.client.get("/member").status_code)
+    def test_account_status_rejects_invalid_updates(self):
+        self.use("admin")
+        admin_id = list(ROLES).index("admin") + 1
+
+        self.assertEqual(
+            400,
+            self.post(f"/accounts/{admin_id}/status", disabled="1").status_code,
+        )
+        self.assertEqual(
+            400,
+            self.post("/accounts/1/status", disabled="2").status_code,
+        )
+        self.assertEqual(
+            409,
+            self.post("/accounts/999/status", disabled="1").status_code,
+        )
