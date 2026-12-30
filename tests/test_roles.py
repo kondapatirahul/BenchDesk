@@ -103,6 +103,33 @@ class AccessTests(unittest.TestCase):
         self.use("stock")
         self.assertIn("C1", self.post("/purchases/1/receive", tag="C1").text)
         self.assertEqual(409, self.post("/purchases/1/receive", tag="C2").status_code)
+    def test_purchase_receive_rejects_invalid_and_duplicate_tags(self):
+        self.use("stock")
+        self.post(
+            "/purchases",
+            item="Projector",
+            category="Media",
+            justification="Classroom use",
+        )
+
+        self.use("admin")
+        self.post("/purchases/1/decision", status="Approved")
+
+        self.use("stock")
+        self.post("/assets", tag="EXISTING", title="Camera", category="Media")
+
+        invalid = self.post("/purchases/1/receive", tag=" ")
+        self.assertIn("tag", invalid.text.lower())
+
+        duplicate = self.post("/purchases/1/receive", tag="EXISTING")
+        self.assertIn("Tag already in use", duplicate.text)
+
+        with app.app_context():
+            order = db().execute(
+                "SELECT status, asset FROM procurement WHERE id=1"
+            ).fetchone()
+            self.assertEqual("Approved", order["status"])
+            self.assertIsNone(order["asset"])
     def test_purchase_decision_rejects_invalid_and_repeat_decisions(self):
         self.use("stock")
         self.post(
