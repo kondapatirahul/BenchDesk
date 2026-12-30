@@ -70,7 +70,20 @@ class AccessTests(unittest.TestCase):
             ).text,
         )
         self.assertEqual(403, self.client.get("/work/admin").status_code)
+    def test_unknown_workspace_roles_return_not_found(self):
+        self.use("admin")
 
+        self.assertEqual(404, self.client.get("/login/unknown").status_code)
+        self.assertEqual(404, self.client.get("/work/unknown").status_code)
+
+    def test_authenticated_role_login_redirects_to_dashboard(self):
+        self.use("stock")
+
+        response = self.client.get("/login/admin")
+
+        self.assertEqual(302, response.status_code)
+        self.assertEqual("/dashboard", response.location)
+        
     def test_boundaries(self):
         for role in ROLES:
             self.use(role)
