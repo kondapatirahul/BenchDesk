@@ -193,6 +193,26 @@ class AccessTests(unittest.TestCase):
         )
         self.use("audit")
         self.assertIn("Moved", self.client.get("/work/audit").text)
+    def test_audit_export_escapes_formula_cells(self):
+        self.use("stock")
+        self.post(
+            "/assets",
+            tag="C1",
+            title="=HYPERLINK(\"https://example.com\")",
+            category="Media",
+        )
+        self.post("/location/1", room="Lab A")
+        self.post("/inspect/1", room="Lab B")
+
+        self.use("audit")
+        response = self.client.get("/audit.csv")
+
+        self.assertEqual(200, response.status_code)
+        self.assertIn("text/csv", response.content_type)
+        self.assertIn(
+            "'=HYPERLINK",
+            response.get_data(as_text=True),
+        )   
     def test_findings_rejects_invalid_and_duplicate_entries(self):
         self.use("stock")
         self.post("/assets", tag="C1", title="Camera", category="Media")
