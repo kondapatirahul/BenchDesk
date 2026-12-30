@@ -137,7 +137,30 @@ class AccessTests(unittest.TestCase):
         )
         self.use("audit")
         self.assertIn("Moved", self.client.get("/work/audit").text)
+    def test_findings_rejects_invalid_and_duplicate_entries(self):
+        self.use("stock")
+        self.post("/assets", tag="C1", title="Camera", category="Media")
 
+        self.use("audit")
+        self.assertEqual(
+            400,
+            self.post("/findings", tag="C1", note=" " * 5).status_code,
+        )
+
+        self.assertIn(
+            "Finding sent",
+            self.post("/findings", tag="C1", note="Wrong shelf").text,
+        )
+
+        self.assertIn(
+            "Check the tag",
+            self.post("/findings", tag="C1", note="Another issue").text,
+        )
+
+        self.assertIn(
+            "Check the tag",
+            self.post("/findings", tag="UNKNOWN", note="Missing asset").text,
+        )
     def test_technician(self):
         self.use("stock")
         self.post("/assets", tag="C1", title="Camera", category="Media")
