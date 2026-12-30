@@ -311,6 +311,29 @@ class AccessTests(unittest.TestCase):
         self.post("/accounts/1/status", disabled="0")
         self.use("member")
         self.assertEqual(302, self.client.get("/member").status_code)
+    def test_account_creation_rejects_invalid_details(self):
+        self.use("admin")
+
+        invalid_accounts = [
+            {"name": "ab", "password": "valid-password", "role": "member"},
+            {"name": "validuser", "password": "short", "role": "member"},
+            {"name": "bad name", "password": "valid-password", "role": "member"},
+            {"name": "newuser", "password": "valid-password", "role": "unknown"},
+        ]
+
+        for details in invalid_accounts:
+            response = self.post("/accounts", **details)
+            self.assertIn("Use 3", response.text) if details["role"] != "unknown" else self.assertIn(
+                "Unknown account type", response.text
+            )
+
+        duplicate = self.post(
+            "/accounts",
+            name="member",
+            password="valid-password",
+            role="member",
+        )
+        self.assertIn("Username taken", duplicate.text)
     def test_account_status_rejects_invalid_updates(self):
         self.use("admin")
         admin_id = list(ROLES).index("admin") + 1
