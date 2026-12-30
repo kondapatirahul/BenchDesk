@@ -334,6 +334,35 @@ class AccessTests(unittest.TestCase):
             role="member",
         )
         self.assertIn("Username taken", duplicate.text)
+    def test_account_creation_saves_role_and_activity(self):
+        self.use("admin")
+
+        response = self.post(
+            "/accounts",
+            name="newstaff",
+            password="valid-password",
+            role="staff",
+        )
+        self.assertIn("Account created", response.text)
+
+        with app.app_context():
+            user = db().execute(
+                """SELECT users.id, users.name, access_profiles.role
+                   FROM users
+                   JOIN access_profiles ON access_profiles.member=users.id
+                   WHERE users.name=?""",
+                ("newstaff",),
+            ).fetchone()
+
+            self.assertIsNotNone(user)
+            self.assertEqual("staff", user["role"])
+
+            activity = db().execute(
+                "SELECT actor, event FROM activity ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+
+            self.assertEqual(list(ROLES).index("admin") + 1, activity["actor"])
+            self.assertIn("Created staff account newstaff", activity["event"])
     def test_account_status_rejects_invalid_updates(self):
         self.use("admin")
         admin_id = list(ROLES).index("admin") + 1
