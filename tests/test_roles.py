@@ -515,4 +515,15 @@ class AccessTests(unittest.TestCase):
                 (member_id,),
             ).fetchone()
             self.assertEqual(2, version["version"])
-    
+    def test_admin_workspace_shows_account_status(self):
+        self.use("admin")
+        member_id = list(ROLES).index("member") + 1
+
+        self.post(f"/accounts/{member_id}/status", disabled="1")
+
+        response = self.client.get("/work/admin")
+
+        self.assertEqual(200, response.status_code)
+        self.assertIn("Suspended", response.text)
+        self.assertIn("Active", response.text)
+        self.assertIn("Account access", response.text)
