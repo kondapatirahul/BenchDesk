@@ -2319,7 +2319,19 @@ class Desk(unittest.TestCase):
         self.assertIn("loan status", self.post("/inspect/1", room="E").text)
         self.user("dev")
         self.assertEqual(403, self.post("/inspect/1", room="X").status_code)
+    def test_inspection_rejects_invalid_room_length(self):
+        self.setup_asset()
 
+        for room in ("", " " * 10, "R" * 51):
+            response = self.post("/inspect/1", room=room)
+            self.assertIn("Enter the room where you found this item.", response.text)
+
+        with app.app_context():
+            count = db().execute("SELECT COUNT(*) FROM inspections").fetchone()[0]
+            self.assertEqual(0, count)
+
+        response = self.post("/inspect/1", room="R" * 50)
+        self.assertIn("Inspection recorded.", response.text)
     def test_latest_inspection(self):
         self.inspection()
         self.assertIn("Mismatch", self.client.get("/inspections?flagged=1").text)
