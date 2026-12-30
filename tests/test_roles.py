@@ -379,3 +379,48 @@ class AccessTests(unittest.TestCase):
             409,
             self.post("/accounts/999/status", disabled="1").status_code,
         )
+    def test_account_status_updates_and_logs_activity(self):
+        self.use("admin")
+        member_id = list(ROLES).index("member") + 1
+
+        suspended = self.post(
+            f"/accounts/{member_id}/status", disabled="1"
+        )
+        self.assertIn("Access updated", suspended.text)
+
+        with app.app_context():
+            profile = db().execute(
+                "SELECT disabled FROM access_profiles WHERE member=?",
+                (member_id,),
+            ).fetchone()
+            self.assertEqual(1, profile["disabled"])
+
+            version = db().execute(
+                "SELECT version FROM session_versions WHERE member=?",
+                (member_id,),
+            ).fetchone()
+            self.assertEqual(1, version["version"])
+
+            activity = db().execute(
+                "SELECT actor, event FROM activity ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self.assertEqual(list(ROLES).index("admin") + 1, activity["actor"])
+            self.assertIn(f"Suspended account #{member_id}", activity["event"])
+
+        reactivated = self.post(
+            f"/accounts/{member_id}/status", disabled="0"
+        )
+        self.assertIn("Access updated", reactivated.text)
+
+        with app.app_context():
+            profile = db().execute(
+                "SELECT disabled FROM access_profiles WHERE member=?",
+                (member_id,),
+            ).fetchone()
+            self.assertEqual(0, profile["disabled"])
+
+            version = db().execute(
+                "SELECT version FROM session_versions WHERE member=?",
+                (member_id,),
+            ).fetchone()
+            self.assertEqual(2, version["version"])
