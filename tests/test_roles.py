@@ -415,6 +415,32 @@ class AccessTests(unittest.TestCase):
             self.assertIsNone(issues[0]["owner"])
             self.assertEqual(member_id, issues[1]["owner"])
             self.assertIsNotNone(issues[1]["closed"])
+    def test_reactivation_does_not_reassign_open_issues(self):
+        member_id = list(ROLES).index("member") + 1
+        tech_id = list(ROLES).index("tech") + 1
+
+        self.use("stock")
+        self.post(
+            "/assets", tag="REACT-01", title="Camera", category="Media"
+        )
+
+        with app.app_context(), db():
+            db().execute(
+                """INSERT INTO issues
+                   (asset, reporter, description, owner)
+                   VALUES(1, ?, ?, ?)""",
+                (tech_id, "Camera needs repair", member_id),
+            )
+
+        self.use("admin")
+        self.post(f"/accounts/{member_id}/status", disabled="1")
+        self.post(f"/accounts/{member_id}/status", disabled="0")
+
+        with app.app_context():
+            issue = db().execute(
+                "SELECT owner FROM issues WHERE asset=1"
+            ).fetchone()
+            self.assertIsNone(issue["owner"])
     def test_account_status_updates_and_logs_activity(self):
         self.use("admin")
         member_id = list(ROLES).index("member") + 1
