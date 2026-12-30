@@ -103,6 +103,35 @@ class AccessTests(unittest.TestCase):
         self.use("stock")
         self.assertIn("C1", self.post("/purchases/1/receive", tag="C1").text)
         self.assertEqual(409, self.post("/purchases/1/receive", tag="C2").status_code)
+    def test_purchase_decision_rejects_invalid_and_repeat_decisions(self):
+        self.use("stock")
+        self.post(
+            "/purchases",
+            item="Projector",
+            category="Media",
+            justification="Classroom use",
+        )
+
+        self.use("admin")
+        self.assertEqual(
+            400,
+            self.post("/purchases/1/decision", status="Pending").status_code,
+        )
+
+        self.assertIn(
+            "Approved",
+            self.post("/purchases/1/decision", status="Approved").text,
+        )
+
+        self.assertEqual(
+            409,
+            self.post("/purchases/1/decision", status="Declined").status_code,
+        )
+
+        self.assertEqual(
+            409,
+            self.post("/purchases/99/decision", status="Approved").status_code,
+        )
     def test_purchase_request_rejects_invalid_fields(self):
         self.use("stock")
 
