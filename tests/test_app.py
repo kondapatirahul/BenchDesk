@@ -1967,6 +1967,18 @@ class Desk(unittest.TestCase):
 
         self.assertFalse(target.parent.exists())
         self.assertFalse(target.exists())
+    def test_backup_removes_copy_when_verification_fails(self):
+        from unittest.mock import patch
+        from snapshots import snapshot
+
+        self.checkout()
+        target = app.config["DATABASE"].with_name("failed-verification.sqlite3")
+
+        with patch("snapshots.verify", side_effect=ValueError("Verification failed")):
+            with self.assertRaisesRegex(ValueError, "Verification failed"):
+                snapshot(app.config["DATABASE"], target)
+
+        self.assertFalse(target.exists())
 
     def test_database_upgrade(self):
         import sqlite3
