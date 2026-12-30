@@ -193,6 +193,35 @@ class AccessTests(unittest.TestCase):
         )
         self.use("audit")
         self.assertIn("Moved", self.client.get("/work/audit").text)
+    def test_finding_resolution_rejects_invalid_and_repeat_updates(self):
+        self.use("stock")
+        self.post("/assets", tag="C1", title="Camera", category="Media")
+
+        self.use("audit")
+        self.post("/findings", tag="C1", note="Wrong shelf")
+
+        self.use("admin")
+        self.assertEqual(
+            400,
+            self.post("/findings/1/resolve", outcome=" ").status_code,
+        )
+        self.assertEqual(
+            400,
+            self.post("/findings/1/resolve", outcome="X" * 301).status_code,
+        )
+
+        self.assertIn(
+            "Resolution recorded",
+            self.post("/findings/1/resolve", outcome="Moved").text,
+        )
+        self.assertEqual(
+            409,
+            self.post("/findings/1/resolve", outcome="Lost").status_code,
+        )
+        self.assertEqual(
+            409,
+            self.post("/findings/99/resolve", outcome="Moved").status_code,
+        )
     def test_audit_export_escapes_formula_cells(self):
         self.use("stock")
         self.post(
