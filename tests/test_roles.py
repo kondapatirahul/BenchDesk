@@ -103,7 +103,24 @@ class AccessTests(unittest.TestCase):
         self.use("stock")
         self.assertIn("C1", self.post("/purchases/1/receive", tag="C1").text)
         self.assertEqual(409, self.post("/purchases/1/receive", tag="C2").status_code)
+    def test_purchase_request_rejects_invalid_fields(self):
+        self.use("stock")
 
+        invalid_requests = [
+            {"item": " ", "category": "Media", "justification": "Class"},
+            {"item": "Lens", "category": "C" * 41, "justification": "Class"},
+            {"item": "Lens", "category": "Media", "justification": "J" * 251},
+        ]
+
+        for values in invalid_requests:
+            response = self.post("/purchases", **values)
+            self.assertEqual(400, response.status_code)
+
+        with app.app_context():
+            count = db().execute(
+                "SELECT COUNT(*) FROM procurement"
+            ).fetchone()[0]
+            self.assertEqual(0, count)
     def test_inspections(self):
         self.use("stock")
         self.post("/assets", tag="C1", title="Camera", category="Media")
