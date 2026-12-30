@@ -379,6 +379,29 @@ class AccessTests(unittest.TestCase):
             409,
             self.post("/accounts/999/status", disabled="1").status_code,
         )
+    def test_repeated_account_status_does_not_change_session_version(self):
+        self.use("admin")
+        member_id = list(ROLES).index("member") + 1
+
+        self.post(f"/accounts/{member_id}/status", disabled="1")
+
+        with app.app_context():
+            version_before = db().execute(
+                "SELECT version FROM session_versions WHERE member=?",
+                (member_id,),
+            ).fetchone()["version"]
+
+        response = self.post(
+            f"/accounts/{member_id}/status", disabled="1"
+        )
+        self.assertEqual(409, response.status_code)
+
+        with app.app_context():
+            version_after = db().execute(
+                "SELECT version FROM session_versions WHERE member=?",
+                (member_id,),
+            ).fetchone()["version"]
+            self.assertEqual(version_before, version_after)
     def test_suspending_account_unassigns_only_open_issues(self):
         member_id = list(ROLES).index("member") + 1
         tech_id = list(ROLES).index("tech") + 1
