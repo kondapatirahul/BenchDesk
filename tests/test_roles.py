@@ -379,6 +379,42 @@ class AccessTests(unittest.TestCase):
             409,
             self.post("/accounts/999/status", disabled="1").status_code,
         )
+    def test_suspending_account_unassigns_only_open_issues(self):
+        member_id = list(ROLES).index("member") + 1
+        tech_id = list(ROLES).index("tech") + 1
+
+        self.use("stock")
+        self.post(
+            "/assets", tag="SUSPEND-01", title="Camera", category="Media"
+        )
+
+        with app.app_context(), db():
+            db().executemany(
+                """INSERT INTO issues
+                   (asset, reporter, description, owner, resolution, closed)
+                   VALUES(1, ?, ?, ?, ?, ?)""",
+                [
+                    (tech_id, "Open issue report", member_id, None, None),
+                    (
+                        tech_id, "Closed issue report", member_id,
+                        "Already fixed", "2026-12-01",
+                    ),
+                ],
+            )
+
+        self.use("admin")
+        response = self.post(
+            f"/accounts/{member_id}/status", disabled="1"
+        )
+        self.assertIn("Access updated", response.text)
+
+        with app.app_context():
+            issues = db().execute(
+                "SELECT owner, closed FROM issues ORDER BY id"
+            ).fetchall()
+            self.assertIsNone(issues[0]["owner"])
+            self.assertEqual(member_id, issues[1]["owner"])
+            self.assertIsNotNone(issues[1]["closed"])
     def test_account_status_updates_and_logs_activity(self):
         self.use("admin")
         member_id = list(ROLES).index("member") + 1
@@ -424,3 +460,4 @@ class AccessTests(unittest.TestCase):
                 (member_id,),
             ).fetchone()
             self.assertEqual(2, version["version"])
+    
